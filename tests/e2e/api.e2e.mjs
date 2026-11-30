@@ -16,7 +16,9 @@ let fail = 0;
 async function call(path, { method = "GET", body, token } = {}) {
   const res = await fetch(BASE + path, {
     method,
-    headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    // A new connection per request: the blocking CLI calls below leave pooled sockets that the local server may
+    // already have dropped, which fails the next request with "other side closed".
+    headers: { Connection: "close", ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = null;
