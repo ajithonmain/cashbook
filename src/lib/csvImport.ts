@@ -61,13 +61,17 @@ export function parseCsv(text: string): string[][] {
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-/** Parses "01 September 2024" with "4:31 pm" as local time. Returns null for anything impossible. */
+/**
+ * Parses "01 September 2024" or "01-Sep-24" (what spreadsheets save) with "4:31 pm" as local time.
+ * Returns null for anything impossible.
+ */
 export function parseDateTime(date: string, time: string): number | null {
-  const d = /^(\d{1,2})[\s-]+([A-Za-z]{3,9})[\s-]+(\d{4})$/.exec(date.trim());
+  const d = /^(\d{1,2})[\s-]+([A-Za-z]{3,9})[\s-]+(\d{4}|\d{2})$/.exec(date.trim());
   if (!d) return null;
   const day = Number(d[1]);
   const month = MONTHS.indexOf(d[2].slice(0, 3).toLowerCase());
-  const year = Number(d[3]);
+  // Two digits: 70-99 are the 1900s, the rest this century, matching the accepted range below.
+  const year = d[3].length === 4 ? Number(d[3]) : Number(d[3]) + (Number(d[3]) >= 70 ? 1900 : 2000);
   if (month < 0 || year < 1970 || year > 2099) return null;
 
   let hours = 0;

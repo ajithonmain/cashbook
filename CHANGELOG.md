@@ -24,6 +24,9 @@ All notable changes are documented here. Format based on Keep a Changelog; versi
 - Settings: Install app (native prompt, or Add to Home Screen steps on iOS), Version with Check for updates, in-app update banner and Update now, Device storage with Protect my data.
 - Android and browser Back return from a book to the list.
 
+### Fixed
+- CSV import accepts two-digit years such as `01-Jun-26`, as saved by spreadsheet apps. Such files imported nothing.
+
 ### Changed
 
 - A book's summary card and running balances now follow the active filters.

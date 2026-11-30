@@ -24,6 +24,11 @@ describe("parseDateTime", () => {
     expect(parseDateTime("15 March 2020", "12:10 am")).toBe(new Date(2020, 2, 15, 0, 10).getTime());
     expect(parseDateTime("5 Sep 2021", "12:00 pm")).toBe(new Date(2021, 8, 5, 12, 0).getTime());
   });
+  it("reads the two-digit years that spreadsheets save", () => {
+    expect(parseDateTime("01-Jun-26", "10:00 AM")).toBe(new Date(2026, 5, 1, 10, 0).getTime());
+    expect(parseDateTime("31 Dec 99", "")).toBe(new Date(1999, 11, 31).getTime());
+    expect(parseDateTime("01-Jun-026", "")).toBeNull();
+  });
   it("rejects impossible dates and times", () => {
     expect(parseDateTime("30 February 2024", "1:00 pm")).toBeNull();
     expect(parseDateTime("01 Smarch 2024", "1:00 pm")).toBeNull();
