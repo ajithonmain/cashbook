@@ -41,7 +41,8 @@ Who can sign up:
 | --- | --- | --- |
 | Invite-only (default) | `npm run setup` | Registering needs the invite code. Share it with family or team. |
 | Open | `npm run setup -- --open-signup` | Anyone with the URL can create an account. |
-| Closed | `npm run setup -- --close-signup` | No new accounts. Existing users keep working. |
+| App invites | `npm run setup -- --app-invites` | Registering needs an invite you create in the app. |
+| Closed | `npm run setup -- --close-signup` | No new accounts; in-app invites are revoked. Existing users keep working. |
 
 Pick the project name with `--name my-ledger`. Re-running `npm run setup` is safe; it updates in place.
 
@@ -78,6 +79,21 @@ To run the full stack locally (accounts and sync) see [docs/DEVELOPMENT.md](docs
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |
 
+## Managing invites
+
+Register your own account, then grant it admin once:
+
+```bash
+npm run admin -- make-admin you@example.com
+```
+
+Reopen the app and go to Settings > Admin > Invites. There you can create codes (how many people, when they
+expire, who they are for), share them, see who joined with each, edit or revoke them, and delete old ones. A
+code is shown only when it is created.
+
+The static code printed by `npm run setup` keeps working alongside these. Run
+`npm run setup -- --app-invites` to retire it.
+
 ## Owner tools
 
 ```bash
@@ -85,6 +101,7 @@ npm run admin -- list-users
 npm run admin -- reset-password someone@example.com    # prints a temporary password
 npm run admin -- revoke-sessions someone@example.com   # sign them out everywhere
 npm run admin -- delete-user someone@example.com --yes
+npm run admin -- remove-admin someone@example.com
 ```
 
 There is no email service, so there is no "forgot password" email. The owner resets passwords with the command

@@ -20,7 +20,8 @@ npm run setup             # add -- --name my-ledger to choose the project name
 4. Creates (or reuses) the Pages project and deploys the built app.
 5. Stores the sign-up policy as a Pages secret and redeploys so it takes effect.
 
-Sign-up policy flags: default invite-only (prints an invite code), `--open-signup`, or `--close-signup`. Set
+Sign-up policy flags: default invite-only (prints an invite code), `--app-invites` (no static code; only invites
+created in the app), `--open-signup`, or `--close-signup` (also revokes in-app invites). Set
 `INVITE_CODE=<value>` in the environment to keep a specific code instead of generating a new one.
 
 Then open the printed URL, go to Settings, create your account, and add the app to your home screen.
@@ -45,6 +46,8 @@ npm install
 npm run setup -- --name <your-project>
 ```
 
+If you manage invites in the app, add `--app-invites` so the update does not create a new static code.
+
 New migrations are applied automatically and in order. Migrations only move forward and are written to be
 compatible with the previous app version, so a user who still has the old app open keeps working until the
 service worker updates them.
@@ -56,13 +59,16 @@ npm run admin -- list-users
 npm run admin -- reset-password someone@example.com
 npm run admin -- revoke-sessions someone@example.com
 npm run admin -- delete-user someone@example.com --yes
+npm run admin -- make-admin someone@example.com      # may manage invites in the app
+npm run admin -- remove-admin someone@example.com
 ```
 
 There is no email service, so password resets are done by the owner with `reset-password`, which prints a
 temporary password and signs the user out everywhere.
 
-Rotate or change who can register: `npm run setup -- --close-signup`, or re-run default setup with a new
-`INVITE_CODE`. Existing accounts are unaffected.
+Change who can register: admins create and revoke invites in the app (Settings > Admin > Invites). From the
+command line, `npm run setup -- --close-signup` stops all registration, and re-running default setup with a new
+`INVITE_CODE` rotates the static code. Existing accounts are unaffected.
 
 ## Backups
 

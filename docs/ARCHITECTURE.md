@@ -74,7 +74,8 @@ See `migrations/0001_init.sql`.
 
 | Table | Purpose |
 | --- | --- |
-| `users` | `id`, unique `email`, `password_hash` |
+| `users` | `id`, unique `email`, `password_hash`, `is_admin`, `invite_id` (the invite used to register) |
+| `invites` | admin-created codes: `SHA-256(code)`, hint, label, `max_uses`, `uses`, `expires_at`, `revoked_at` |
 | `sessions` | one row per signed-in device; stores `SHA-256(token)`, device name, last seen, expiry (90 days, sliding) |
 | `auth_attempts` | recent failed logins and registrations for rate limiting |
 | `books` | PK `(user_id, id)`; `name`, `created_at`, `updated_at`, `deleted`, `synced_at` |
@@ -108,8 +109,11 @@ personal ledger; per-field merging or hybrid logical clocks would be the upgrade
   `pbkdf2-sha256$<iterations>$<salt>$<hash>` so the cost can be raised later.
 - Sessions: a random 256-bit bearer token is returned once; only its SHA-256 is stored. Each device has its own
   session, listable and revocable. Changing the password signs out all other devices.
-- Registration policy comes from Pages secrets: `ALLOW_SIGNUP=true` (open), or `INVITE_CODE` (invite-only), or
-  neither (closed). The invite code is compared in constant time.
+- Registration policy: `ALLOW_SIGNUP=true` (open); otherwise invite-only if the `INVITE_CODE` secret is set or
+  a usable row exists in `invites`; otherwise closed. The secret is compared in constant time. A database invite
+  is looked up by hash and consumed in the same transaction that creates the user.
+- Admins (`users.is_admin`, set only by `scripts/admin.mjs`) manage invites through `/api/admin/*`, guarded by
+  `functions/api/admin/_middleware.ts`.
 - Rate limits (D1-backed): 10 failed logins per email and 40 per IP per 15 minutes; 10 registration attempts
   per IP per hour.
 

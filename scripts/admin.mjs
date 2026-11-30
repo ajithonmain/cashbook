@@ -6,6 +6,8 @@
 //   npm run admin -- reset-password <email>        prints a new temporary password
 //   npm run admin -- revoke-sessions <email>       signs the user out everywhere
 //   npm run admin -- delete-user <email>           removes the user and all their data
+//   npm run admin -- make-admin <email>            lets the user manage invites in the app
+//   npm run admin -- remove-admin <email>          takes that back
 //   add --local to act on the local development database instead
 
 import { pbkdf2Sync, randomBytes } from "node:crypto";
@@ -63,7 +65,7 @@ switch (command) {
   case "list-users": {
     const out = JSON.parse(
       sql(
-        "SELECT u.email, datetime(u.created_at/1000,'unixepoch') AS created, (SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id) AS devices, (SELECT COUNT(*) FROM books b WHERE b.user_id=u.id AND b.deleted=0) AS books FROM users u ORDER BY u.created_at",
+        "SELECT u.email, u.is_admin AS admin, datetime(u.created_at/1000,'unixepoch') AS created, (SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id) AS devices, (SELECT COUNT(*) FROM books b WHERE b.user_id=u.id AND b.deleted=0) AS books FROM users u ORDER BY u.created_at",
         true
       )
     );
@@ -89,6 +91,22 @@ switch (command) {
     console.log(`Signed ${email} out of every device.`);
     break;
   }
+  case "make-admin":
+  case "remove-admin": {
+    const email = requireEmail();
+    if (!userExists(email)) {
+      console.error("No such user. Create the account in the app first.");
+      process.exit(1);
+    }
+    const grant = command === "make-admin";
+    sql(`UPDATE users SET is_admin = ${grant ? 1 : 0} WHERE email = ${quote(email)}`);
+    console.log(
+      grant
+        ? `${email} is now an admin. Reopen the app and go to Settings > Admin > Invites.`
+        : `${email} is no longer an admin.`
+    );
+    break;
+  }
   case "delete-user": {
     const email = requireEmail();
     if (!args.includes("--yes")) {
@@ -102,6 +120,6 @@ switch (command) {
     break;
   }
   default:
-    console.error("Commands: list-users | reset-password <email> | revoke-sessions <email> | delete-user <email> --yes   (add --local for the dev database)");
+    console.error("Commands: list-users | reset-password <email> | revoke-sessions <email> | delete-user <email> --yes | make-admin <email> | remove-admin <email>   (add --local for the dev database)");
     process.exit(1);
 }

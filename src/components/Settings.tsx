@@ -3,6 +3,7 @@ import { fetchSignupMode, type SignupMode } from "../lib/account";
 import { useAuth } from "../lib/auth";
 import AccountRows from "./account/AccountPanel";
 import AuthForm from "./account/AuthForm";
+import AdminGroup from "./admin/AdminGroup";
 import { InstallRow, ShareRow, StorageRow, UpdateRow } from "./settings/AppRows";
 import ThemeRow from "./settings/ThemeRow";
 import { Group, PillButton, Row } from "./ui/ListGroup";
@@ -45,6 +46,8 @@ export default function Settings() {
           />
         )}
       </Group>
+
+      {auth && !auth.expired && <AdminGroup key={auth.user.id} />}
 
       <Group label="App">
         <InstallRow />

@@ -4,7 +4,8 @@
 //   npm run setup                         invite-only signup (default), prints an invite code
 //   npm run setup -- --name my-ledger     choose the Pages project / database name
 //   npm run setup -- --open-signup        anyone with the URL may create an account
-//   npm run setup -- --close-signup       nobody new may register (existing users unaffected)
+//   npm run setup -- --close-signup       nobody new may register; also revokes every in-app invite
+//   npm run setup -- --app-invites        no static code: only invites created in the app can register
 //   INVITE_CODE=<value> npm run setup     keep a specific invite code instead of generating one
 //
 // Requires `npx wrangler login` to have been completed by the account owner.
@@ -28,8 +29,8 @@ if (!/^[a-z0-9][a-z0-9-]{0,56}$/.test(PROJECT)) {
   console.error("--name must be lowercase letters, digits and dashes (for example my-cashbook).");
   process.exit(1);
 }
-if (flag("open-signup") && flag("close-signup")) {
-  console.error("Choose either --open-signup or --close-signup, not both.");
+if (["open-signup", "close-signup", "app-invites"].filter(flag).length > 1) {
+  console.error("Choose only one of --open-signup, --close-signup or --app-invites.");
   process.exit(1);
 }
 
@@ -109,7 +110,13 @@ if (flag("open-signup")) {
 } else if (flag("close-signup")) {
   deleteSecret("ALLOW_SIGNUP");
   deleteSecret("INVITE_CODE");
+  const revoke = `UPDATE invites SET revoked_at = ${Date.now()} WHERE revoked_at IS NULL`;
+  wr(["d1", "execute", DB_NAME, "--remote", "--command", revoke]);
   signup = "closed";
+} else if (flag("app-invites")) {
+  deleteSecret("ALLOW_SIGNUP");
+  deleteSecret("INVITE_CODE");
+  signup = "app";
 } else {
   invite = process.env.INVITE_CODE || randomBytes(12).toString("base64url");
   putSecret("INVITE_CODE", invite);
@@ -128,6 +135,10 @@ if (signup === "invite") {
   console.log(`Invite code: ${invite}`);
   console.log("Open the app > Settings > Create an account, and enter the invite code.");
   console.log("Share the code only with people you want to allow. Re-run with --close-signup when everyone has joined.");
+} else if (signup === "app") {
+  console.log("Sign-up needs an invite created in the app: Settings > Admin > Invites.");
+  console.log("Grant yourself admin once with: npm run admin -- make-admin <email>");
+  console.log("No account yet? Run `npm run setup` without flags first, then register with the printed code.");
 } else if (signup === "open") {
   console.log("Sign-up is OPEN: anyone who finds the URL can create an account.");
 } else {

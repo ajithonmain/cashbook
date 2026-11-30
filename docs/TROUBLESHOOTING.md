@@ -15,11 +15,16 @@ Check `wrangler.toml` has your real `database_id` (not the placeholder), that mi
 (`npx wrangler d1 execute <db> --remote --command "SELECT name FROM sqlite_master"`), and that the deployment
 includes the `functions/` folder (deploy from the repo root).
 
-**Sign-up says "Registration is closed"**: no invite code or open-signup is configured. Run
-`npm run setup` (invite-only) or `npm run setup -- --open-signup`.
+**Sign-up says "Registration is closed"**: there is no usable invite, static code, or open sign-up. An admin
+can create an invite (Settings > Admin > Invites), or run `npm run setup` (static code) or
+`npm run setup -- --open-signup`.
 
-**Sign-up says "Invalid invite code"**: use the exact code printed by setup. Re-running setup without
+**Sign-up says "Invalid invite code"**: an in-app invite may be expired, revoked or used up; check it under
+Settings > Admin > Invites. For the code printed by setup, type it exactly; re-running setup without
 `INVITE_CODE` set generates a new code and invalidates the old one.
+
+**Settings has no Admin section**: run `npm run admin -- make-admin <email>` for your account, then reopen the
+app. It only shows while signed in and online.
 
 **Changes do not appear after a redeploy**: the service worker serves the previous build once. Close and reopen
 the app, or reload twice.

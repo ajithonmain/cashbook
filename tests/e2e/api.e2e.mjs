@@ -2,7 +2,11 @@
 //   printf "INVITE_CODE=test-invite-123\n" > .dev.vars
 //   npm run build && npm run db:migrate:local && npx wrangler pages dev dist --port 8788
 //   npm run test:e2e      (in another terminal)
+// Also grants one throwaway user admin through `scripts/admin.mjs --local`, so the invite checks need the
+// server to be using this checkout's local database. They are skipped when BASE_URL is overridden.
 // Registers throwaway users, so run it only against a local or disposable database.
+import { spawnSync } from "node:child_process";
+
 const BASE = (process.env.BASE_URL ?? "http://localhost:8788") + "/api";
 let pass = 0;
 let fail = 0;
@@ -165,6 +169,73 @@ r = await call("/auth/me", { token: tokenA1 });
 check("deleted account's token is dead", r.status === 401);
 r = await call("/sync/pull?since=0", { token: tokenB });
 check("B's data survives A's deletion", r.data.books.length === 1);
+
+// Invites. B becomes admin the only way possible: the owner CLI, which writes to the database directly.
+r = await call("/admin/invites", { token: tokenB });
+check("non-admin cannot list invites -> 403", r.status === 403, JSON.stringify(r));
+r = await call("/admin/invites", { method: "POST", token: tokenB, body: {} });
+check("non-admin cannot create invites -> 403", r.status === 403);
+r = await call("/admin/invites");
+check("admin routes need a session -> 401", r.status === 401);
+
+if (process.env.BASE_URL) {
+  console.log("SKIP  admin invite checks (BASE_URL is set, cannot grant admin on that database)");
+} else {
+  // The checks below register more accounts than the per-IP hourly limit leaves room for.
+  const resetSignupLimit = () =>
+    spawnSync("npx", ["--no-install", "wrangler", "d1", "execute", "DB", "--local", "--command", "DELETE FROM auth_attempts WHERE key LIKE 'register:%'"]);
+  resetSignupLimit();
+  const grant = spawnSync("node", ["scripts/admin.mjs", "make-admin", emailB, "--local"], { encoding: "utf8" });
+  check("make-admin CLI succeeds", grant.status === 0, grant.stderr);
+  r = await call("/auth/me", { token: tokenB });
+  check("me reports admin", r.data.isAdmin === true);
+
+  const create = async (body) => (await call("/admin/invites", { method: "POST", token: tokenB, body })).data;
+  const join = (name, inviteCode) =>
+    call("/auth/register", { method: "POST", body: { email: `${name}${now}@example.com`, password: "password123", inviteCode } });
+  const find = async (id) => (await call("/admin/invites", { token: tokenB })).data.invites.find((i) => i.id === id);
+  const update = (body) => call("/admin/invites/update", { method: "POST", token: tokenB, body });
+
+  const single = await create({ label: "One person" });
+  check("create returns a code once", /^\w{4}-\w{4}-\w{4}$/.test(single.code) && single.invite.status === "active", JSON.stringify(single));
+  r = await call("/admin/invites", { token: tokenB });
+  check("list never contains the code", !JSON.stringify(r.data).includes(single.code));
+  r = await join("b", single.code);
+  check("duplicate email with a valid invite -> 409", r.status === 409, JSON.stringify(r));
+  check("failed sign-up does not consume the invite", (await find(single.invite.id)).uses === 0);
+
+  const race = await Promise.all([join("c", single.code.toLowerCase().replaceAll("-", "")), join("d", single.code)]);
+  check("single-use invite admits exactly one of two concurrent sign-ups", race.map((x) => x.status).sort().join() === "201,403", JSON.stringify(race));
+  let found = await find(single.invite.id);
+  check("invite shows used up with its member", found.status === "used" && found.uses === 1 && found.members.length === 1, JSON.stringify(found));
+  const memberToken = race.find((x) => x.status === 201).data.token;
+  r = await call("/auth/me", { token: memberToken });
+  check("invited user is not an admin", r.data.isAdmin === false);
+
+  const multi = await create({ label: "Team", maxUses: null, expiresInDays: null });
+  r = await update({ id: multi.invite.id, revoked: true });
+  check("revoke", r.data.invite.status === "revoked", JSON.stringify(r));
+  r = await join("e", multi.code);
+  check("revoked invite is rejected -> 403", r.status === 403);
+  r = await update({ id: multi.invite.id, revoked: false, label: "Renamed", maxUses: 3, expiresInDays: 30 });
+  check("reactivate and edit", r.data.invite.status === "active" && r.data.invite.label === "Renamed" && r.data.invite.maxUses === 3 && r.data.invite.expiresAt > now);
+  r = await join("e", multi.code);
+  check("reactivated invite works", r.status === 201, JSON.stringify(r));
+  r = await update({ id: multi.invite.id, maxUses: 0 });
+  check("invalid limit rejected -> 400", r.status === 400);
+  r = await update({ id: "missing", revoked: true });
+  check("unknown invite -> 404", r.status === 404);
+
+  r = await call(`/admin/invites?id=${multi.invite.id}`, { method: "DELETE", token: tokenB });
+  check("delete invite", r.status === 200 && (await find(multi.invite.id)) === undefined);
+  r = await call("/auth/login", { method: "POST", body: { email: `e${now}@example.com`, password: "password123" } });
+  check("deleting an invite keeps its accounts", r.status === 200);
+
+  spawnSync("node", ["scripts/admin.mjs", "remove-admin", emailB, "--local"]);
+  r = await call("/admin/invites", { token: tokenB });
+  check("removed admin loses access at once -> 403", r.status === 403);
+  resetSignupLimit();
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

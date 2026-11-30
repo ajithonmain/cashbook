@@ -35,18 +35,21 @@ Notes:
 | --- | --- |
 | `npm run typecheck` | client type check |
 | `npx tsc -p functions/tsconfig.json` | server type check (`functions/` and `server/`) |
-| `npm test` | vitest unit tests: crypto, validation, queue coalescing, book styling (28 tests) |
-| `npm run test:e2e` | 40 API checks against the running local server on port 8788 |
+| `npm test` | vitest unit tests: crypto, validation, invites, queue coalescing, book styling, calendar, CSV import |
+| `npm run test:e2e` | 61 API checks against the running local server on port 8788 |
 
 `test:e2e` registers throwaway users. Only run it against the local database or another disposable one. Use
-`BASE_URL` and `INVITE_CODE` environment variables to target a different server.
+`BASE_URL` and `INVITE_CODE` environment variables to target a different server. With `BASE_URL` set, the admin
+invite checks are skipped because they grant admin on the local database.
+
+To try the admin screen locally, register in the app, then run `npm run admin -- make-admin <email> --local`.
 
 ## Project layout
 
 ```
 src/                client (see docs/ARCHITECTURE.md)
 functions/api/      one file per endpoint; _middleware.ts authenticates /api/*
-server/lib/         shared server code (crypto, validate, auth, ratelimit, http)
+server/lib/         shared server code (crypto, validate, auth, invites, ratelimit, http)
 migrations/         numbered D1 migrations
 scripts/            setup.mjs (deploy), admin.mjs (owner tools)
 tests/              unit tests; tests/e2e/ API test

@@ -5,6 +5,9 @@ All notable changes are documented here. Format based on Keep a Changelog; versi
 ## [Unreleased]
 
 ### Added
+- Invite management for admins (Settings > Admin > Invites): create limited, expiring codes, share them, see who
+  joined, edit, revoke and delete. Admin is granted with `npm run admin -- make-admin <email>`; setup gains
+  `--app-invites`. Migration `0004_invites.sql`.
 - Import CSV into a book (Date, Time, Remark, Category, Mode, Cash In, Cash Out columns), with a preview,
   duplicate skipping, new categories and payment modes added to the book, and Undo.
 - Calendar date picker for entry dates and date filters; entry date and time are separate fields.

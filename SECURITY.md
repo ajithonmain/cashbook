@@ -26,7 +26,11 @@ into their own Cloudflare account, so there is no central service holding anyone
   all other devices. Account deletion removes all data.
 - Abuse: login is limited to 10 failures per email and 40 per IP per 15 minutes; registration to 10 attempts per
   IP per hour. Unknown email and wrong password are indistinguishable (same message, equalized hashing work).
-- Registration is gated by an invite code (constant-time comparison), explicitly open, or closed.
+- Registration is gated by invite codes, explicitly open, or closed. The static `INVITE_CODE` secret is compared
+  in constant time. Admin-created invites carry 60 random bits, are stored only as SHA-256, can expire, be limited
+  to a number of uses, or be revoked, and give one error message whatever the reason for rejection.
+- Admin access: `/api/admin/*` requires `users.is_admin`, which no HTTP route can set; only someone with access to
+  the Cloudflare account can grant it (`npm run admin -- make-admin`).
 - Input: strict server-side validation of types, ranges, and lengths; 512 KB body limit; 200 items per sync
   request. SQL uses bound parameters everywhere.
 - Browser: `public/_headers` sets `default-src 'self'` CSP with no external hosts (fonts are bundled), plus
@@ -35,6 +39,8 @@ into their own Cloudflare account, so there is no central service holding anyone
 
 ### What it does not protect (known limits)
 
+- An admin's stolen session can create invites and list the email addresses of invited users. Admins cannot read
+  other users' ledgers through the app.
 - No end-to-end encryption. The server, meaning your own Cloudflare account, can read ledger contents. Anyone
   with access to that account or its D1 database can too.
 - No email verification and no email password reset (there is no mail service). Resets are done by the owner
@@ -51,7 +57,8 @@ into their own Cloudflare account, so there is no central service holding anyone
 
 ## Hardening checklist for your deployment
 
-1. Use invite-only signup (default) and run `npm run setup -- --close-signup` once everyone has joined.
+1. Use invite-only signup. Prefer short-lived, limited-use invites from the app (`--app-invites`) over a static
+   code, or run `npm run setup -- --close-signup` once everyone has joined.
 2. Use strong, unique passwords (8 characters is the minimum, not a recommendation).
 3. Keep `INVITE_CODE` out of chat logs and repos; it is a Pages secret, never a file in the repo.
 4. Optionally protect the whole site with Cloudflare Access.

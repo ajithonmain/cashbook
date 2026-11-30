@@ -5,7 +5,7 @@ export interface Env {
   DB: D1Database;
   /** "true" lets anyone create an account. Otherwise INVITE_CODE is required. */
   ALLOW_SIGNUP?: string;
-  /** Shared secret(s) an invitee must supply to register when signup is not open. Comma-separated for multiple active codes. */
+  /** Static invite code(s), comma-separated. Works alongside the admin-managed codes in the `invites` table. */
   INVITE_CODE?: string;
 }
 
@@ -59,4 +59,9 @@ export async function authenticate(request: Request, db: D1Database): Promise<Au
       .run();
   }
   return { user: { id: row.user_id, email: row.email }, sessionId: row.session_id };
+}
+
+export async function isAdmin(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT is_admin FROM users WHERE id = ?").bind(userId).first<{ is_admin: number }>();
+  return row?.is_admin === 1;
 }
