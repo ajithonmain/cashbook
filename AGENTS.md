@@ -97,7 +97,8 @@ src/                      client (React)
   lib/bookSettings.ts     per-book BookSettings defaults/fallback (legacy global category/payment-mode lists)
   lib/csvImport.ts        parses CashBook-style CSV exports, duplicate detection (unit tested)
   lib/calendar.ts, totals.ts   date-grid helpers; in/out/net totals and the cash/online balance split (unit tested)
-  lib/report.ts           day/category/payment-mode/party summary builders for Generate Report
+  lib/export.ts            CSV and PDF files; the all-entries PDF is a landscape ledger with a running balance
+  lib/report.ts           ledger rows (unit tested) and day/category/payment-mode/party summaries for reports
   lib/account.ts          sign in/up/out, guest-data import, account deletion
 functions/api/            Cloudflare Pages Functions routes (one file per endpoint)
   _middleware.ts          authenticates every /api/* request except health/login/register

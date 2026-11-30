@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { formatDateReport } from "../src/lib/format";
+import { ledgerOf } from "../src/lib/report";
 import { modeBalancesOf } from "../src/lib/totals";
 import type { Transaction } from "../src/lib/types";
 
@@ -32,5 +34,25 @@ describe("modeBalancesOf", () => {
 
   it("reports entries without a mode separately, even when they cancel out", () => {
     expect(modeBalancesOf([entry("in", 70, ""), entry("out", 70, "")])).toEqual({ cash: 0, online: 0, unspecified: 0 });
+  });
+});
+
+describe("ledgerOf", () => {
+  it("orders oldest first and keeps a running balance that ends at the net", () => {
+    const ledger = ledgerOf([entry("out", 300, "Cash", 2), entry("in", 500, "Cash", 1, 2), entry("in", 100, "Online", 1, 1)]);
+    expect(ledger.rows.map((r) => [r.txn.amount, r.balance])).toEqual([
+      [100, 100],
+      [500, 600],
+      [300, 300],
+    ]);
+    expect(ledger).toMatchObject({ totalIn: 600, totalOut: 300, net: 300 });
+  });
+});
+
+describe("formatDateReport", () => {
+  it("pads the day and uses three-letter months", () => {
+    const ts = new Date(2026, 8, 3).getTime();
+    expect(formatDateReport(ts)).toBe("03 Sep 26");
+    expect(formatDateReport(ts, true)).toBe("03 Sep 2026");
   });
 });

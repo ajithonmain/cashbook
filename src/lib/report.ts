@@ -1,5 +1,23 @@
 import type { Transaction } from "./types";
 import { dateKey, formatDateHeading } from "./format";
+import { totalsOf, type Totals } from "./totals";
+
+export interface Ledger extends Totals {
+  /** Oldest first, each with the balance after it. */
+  rows: { txn: Transaction; balance: number }[];
+}
+
+export function ledgerOf(transactions: Transaction[]): Ledger {
+  let balance = 0;
+  const rows = transactions
+    .slice()
+    .sort((a, b) => a.occurredAt - b.occurredAt || a.createdAt - b.createdAt)
+    .map((txn) => {
+      balance += txn.type === "in" ? txn.amount : -txn.amount;
+      return { txn, balance };
+    });
+  return { rows, ...totalsOf(transactions) };
+}
 
 export interface SummaryRow {
   label: string;

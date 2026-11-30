@@ -10,7 +10,7 @@ account. No central server, no tracking, no third-party scripts.
 - Cash In / Cash Out sheet: amount, category, party, payment mode, remarks, date and time
 - Search by category or party; filter by type, category, party, payment mode (in a filter sheet)
 - Swipe an entry to delete, with undo
-- Export the current book as PDF or CSV
+- Export the current book as a PDF ledger with running balance, or as CSV
 - **Separate accounts**: each user sees only their own books
 - **Multi-device sync**: sign in on your phone, tablet and laptop; changes appear everywhere
 - **Offline first**: everything is saved on the device first, then syncs in the background when online
