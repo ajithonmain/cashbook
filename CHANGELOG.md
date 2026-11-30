@@ -36,6 +36,8 @@ All notable changes are documented here. Format based on Keep a Changelog; versi
 
 ### Changed
 
+- Every delete or remove action asks for confirmation first: entries, undoing a CSV import, signed-in devices,
+  revoking an invite, and signing out.
 - A book's summary card and running balances now follow the active filters.
 - Fixed the Cash In and Cash Out bar drifting to the middle of the screen while scrolling.
 - Fixed sync rejecting entries that have no category.

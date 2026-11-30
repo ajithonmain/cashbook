@@ -172,9 +172,10 @@ Server and security
   anchor to it and drift while scrolling. Make them a flex sibling of the scrolling area (see `BookDetail`).
 - Dates are picked with `ui/DateField`, not native date inputs. Days are local midnight in ms.
 - Summary totals and running balances on a book follow the active filters.
-- Use `Sheet` for forms, `ConfirmDialog` for destructive confirmation, `showToast` for feedback. Prefer
-  undo (see `handleDelete` in `BookDetail`) over confirmation where the action is reversible. Never use
-  `window.alert`, `confirm`, or `prompt`.
+- Use `Sheet` for forms, `ConfirmDialog` for destructive confirmation, `showToast` for feedback. Every action
+  that deletes or removes something asks for confirmation first, even when it can be undone (an Undo toast may
+  follow, see `handleDelete` in `BookDetail`; a toast action that removes data passes `confirm` to
+  `showToast`). Never use `window.alert`, `confirm`, or `prompt`.
 - The unlayered `.safe-bottom` / `.safe-top` classes in `index.css` override Tailwind padding utilities
   (this caused a real bug with toasts). Do not combine them with `pb-*` / `pt-*` on the same element.
 - Heavy libraries (jsPDF and friends) are loaded with dynamic `import()` at the point of use.

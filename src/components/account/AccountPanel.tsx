@@ -32,6 +32,7 @@ function relativeTime(ts: number): string {
 function DevicesSheet({ onClose }: { onClose: () => void }) {
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [error, setError] = useState("");
+  const [toRemove, setToRemove] = useState<SessionInfo | null>(null);
 
   async function load() {
     try {
@@ -62,14 +63,7 @@ function DevicesSheet({ onClose }: { onClose: () => void }) {
                 <p className="text-xs text-fg-muted">Active {relativeTime(s.lastSeenAt)}</p>
               </div>
               {!s.current && (
-                <PillButton
-                  danger
-                  onClick={async () => {
-                    await revokeSession(s.id);
-                    showToast("Device signed out", { variant: "success" });
-                    await load();
-                  }}
-                >
+                <PillButton danger onClick={() => setToRemove(s)}>
                   Remove
                 </PillButton>
               )}
@@ -77,6 +71,23 @@ function DevicesSheet({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       </div>
+      {toRemove && (
+        <ConfirmDialog
+          title={`Remove ${toRemove.deviceName || "this device"}?`}
+          description="It is signed out and has to sign in again."
+          confirmLabel="Remove"
+          onCancel={() => setToRemove(null)}
+          onConfirm={() => {
+            setToRemove(null);
+            void revokeSession(toRemove.id)
+              .then(() => {
+                showToast("Device signed out", { variant: "success" });
+                return load();
+              })
+              .catch((e: unknown) => showToast(e instanceof ApiError ? e.message : "Cannot reach the server", { variant: "error" }));
+          }}
+        />
+      )}
     </Sheet>
   );
 }
@@ -195,9 +206,7 @@ export default function AccountRows({ auth }: { auth: AuthState }) {
 
   async function startSignOut() {
     setSheet(null);
-    const pending = await pendingBeforeSignOut();
-    if (pending > 0) setSignOutPending(pending);
-    else await signOut();
+    setSignOutPending(await pendingBeforeSignOut());
   }
 
   return (
@@ -233,9 +242,13 @@ export default function AccountRows({ auth }: { auth: AuthState }) {
 
       {signOutPending !== null && (
         <ConfirmDialog
-          title="Sign out with unsynced changes?"
-          description={`${signOutPending} change${signOutPending === 1 ? " has" : "s have"} not reached the server and will be lost. Connect and sync first to keep them.`}
-          confirmLabel="Sign out anyway"
+          title={signOutPending > 0 ? "Sign out with unsynced changes?" : "Sign out?"}
+          description={
+            signOutPending > 0
+              ? `${signOutPending} change${signOutPending === 1 ? " has" : "s have"} not reached the server and will be lost. Connect and sync first to keep them.`
+              : "This removes your account's data from this device. It stays on the server."
+          }
+          confirmLabel={signOutPending > 0 ? "Sign out anyway" : "Sign out"}
           onCancel={() => setSignOutPending(null)}
           onConfirm={() => {
             setSignOutPending(null);

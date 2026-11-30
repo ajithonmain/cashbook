@@ -1,11 +1,19 @@
 type ToastVariant = "default" | "success" | "error";
 
+export interface ToastConfirm {
+  title: string;
+  description?: string;
+  confirmLabel: string;
+}
+
 export interface ToastItem {
   id: string;
   message: string;
   variant: ToastVariant;
   actionLabel?: string;
   onAction?: () => void;
+  /** Set when the action deletes or removes something: it runs only after this dialog is accepted. */
+  confirm?: ToastConfirm;
   /** True during the exit animation, just before removal. */
   leaving?: boolean;
 }
@@ -38,10 +46,11 @@ export function dismissToast(id: string): void {
 
 export function showToast(
   message: string,
-  opts: { variant?: ToastVariant; durationMs?: number; actionLabel?: string; onAction?: () => void } = {}
+  opts: { variant?: ToastVariant; durationMs?: number; actionLabel?: string; onAction?: () => void; confirm?: ToastConfirm } = {}
 ): void {
   const id = crypto.randomUUID();
-  toasts = [...toasts, { id, message, variant: opts.variant ?? "default", actionLabel: opts.actionLabel, onAction: opts.onAction }];
+  const { variant = "default", actionLabel, onAction, confirm } = opts;
+  toasts = [...toasts, { id, message, variant, actionLabel, onAction, confirm }];
   emit();
   setTimeout(() => dismissToast(id), opts.durationMs ?? 3500);
 }

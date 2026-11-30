@@ -30,8 +30,8 @@ Rules that keep it smooth:
 4. Dense by default. Rows are two lines, controls are small (see "Density"), sheets hold anything secondary
    (filters, account, forms) so pages stay quiet.
 5. One primary action per screen. Money in and out use color plus a sign (+ and -) and a label, never color alone.
-6. Immediate feedback: press states in 150 ms, toasts for results, undo instead of confirmation when reversible,
-   confirmation dialogs only for irreversible actions.
+6. Immediate feedback: press states in 150 ms and toasts for results. Anything that deletes or removes data asks
+   for confirmation first; offer Undo afterwards where it is reversible.
 7. Offline is normal. Sync state is a quiet badge on Books and a row in Settings.
 8. Motion explains cause and effect (sheets rise, screens slide in, swipe reveals Delete) in 150 to 260 ms using
    transform and opacity; `prefers-reduced-motion` disables it globally.
@@ -118,7 +118,7 @@ targets stay usable.
 | `DateField`, `DatePicker` | field button that opens a calendar dialog (layer 70): filled header with year and date, month grid, Cancel and OK |
 | `ImportSheet` | CSV import preview: new entry count, totals, duplicates and rows that cannot be imported |
 | `SwipeRow` | swipe left to reveal Delete; the action is fully hidden at rest |
-| `ConfirmDialog` | irreversible actions only |
+| `ConfirmDialog` | before every delete or remove action, and sign out |
 | `ToastHost` | polite live region, optional Undo |
 | `UpdateBanner` | "New version available" when a new service worker is waiting |
 

@@ -9,7 +9,7 @@ account. No central server, no tracking, no third-party scripts.
 - Home screen splits the total balance into cash and online
 - Cash In / Cash Out sheet: amount, category, party, payment mode, remarks, date and time
 - Search by category or party; filter by type, category, party, payment mode (in a filter sheet)
-- Swipe an entry to delete, with undo
+- Swipe an entry to delete; every delete asks first, and entries can be restored with Undo
 - Export the current book as a PDF ledger with running balance, or as CSV
 - **Separate accounts**: each user sees only their own books
 - **Multi-device sync**: sign in on your phone, tablet and laptop; changes appear everywhere
