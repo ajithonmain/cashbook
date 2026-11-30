@@ -5,6 +5,8 @@ All notable changes are documented here. Format based on Keep a Changelog; versi
 ## [Unreleased]
 
 ### Added
+- The Books screen splits the total balance into cash and online (every payment mode other than Cash counts as
+  online; entries without a mode are listed separately).
 - Invite management for admins (Settings > Admin > Invites): create limited, expiring codes, share them, see who
   joined, edit, revoke and delete. Admin is granted with `npm run admin -- make-admin <email>`; setup gains
   `--app-invites`. Migration `0004_invites.sql`.

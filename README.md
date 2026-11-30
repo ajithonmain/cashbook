@@ -6,6 +6,7 @@ their books sync across all their devices. You host it yourself on Cloudflare, s
 account. No central server, no tracking, no third-party scripts.
 
 - Multiple books (Personal, Shop, Trip, ...) with live Net Balance, Total In and Total Out
+- Home screen splits the total balance into cash and online
 - Cash In / Cash Out sheet: amount, category, party, payment mode, remarks, date and time
 - Search by category or party; filter by type, category, party, payment mode (in a filter sheet)
 - Swipe an entry to delete, with undo

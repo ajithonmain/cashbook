@@ -96,7 +96,7 @@ src/                      client (React)
   lib/bookStyle.ts        book icon keys, name-derived hue, icon suggestion (unit tested)
   lib/bookSettings.ts     per-book BookSettings defaults/fallback (legacy global category/payment-mode lists)
   lib/csvImport.ts        parses CashBook-style CSV exports, duplicate detection (unit tested)
-  lib/calendar.ts, totals.ts   date-grid helpers and in/out/net totals (calendar unit tested)
+  lib/calendar.ts, totals.ts   date-grid helpers; in/out/net totals and the cash/online balance split (unit tested)
   lib/report.ts           day/category/payment-mode/party summary builders for Generate Report
   lib/account.ts          sign in/up/out, guest-data import, account deletion
 functions/api/            Cloudflare Pages Functions routes (one file per endpoint)
