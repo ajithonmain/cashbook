@@ -11,7 +11,7 @@ export interface Member {
 
 export interface Invite {
   id: string;
-  /** Last four characters of the code; the full code is only known at creation. */
+  /** Masked code. Invites made before masking hold only the last four characters. */
   hint: string;
   label: string;
   maxUses: number | null;
@@ -106,6 +106,15 @@ export async function rotateSetupCode(): Promise<void> {
 
 export async function deleteInvite(id: string): Promise<void> {
   await adminApi(`/admin/invites?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** First and last three characters. Codes too short to keep three hidden show nothing. */
+export function maskCode(code: string): string {
+  return code.length < 9 ? "***" : `${code.slice(0, 3)}***${code.slice(-3)}`;
+}
+
+export function describeHint(hint: string): string {
+  return hint.includes("*") ? hint : `***${hint.slice(-3)}`;
 }
 
 export function describeUses(invite: Pick<Invite, "uses" | "maxUses">): string {

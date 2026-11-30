@@ -3,6 +3,7 @@ import { guard, HttpError, json, readJson } from "../../../../server/lib/http";
 import {
   generateInviteCode,
   hashInviteCode,
+  inviteHint,
   INVITE_COLUMNS,
   toInvite,
   type InviteRow,
@@ -48,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = guard(async ({ request, env }) 
   const now = Date.now();
   const row: InviteRow = {
     id: crypto.randomUUID(),
-    hint: code.slice(-4),
+    hint: inviteHint(code),
     label: input.label,
     max_uses: input.maxUses,
     uses: 0,

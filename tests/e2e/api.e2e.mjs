@@ -246,6 +246,7 @@ if (process.env.BASE_URL) {
 
   const single = await create({ label: "One person" });
   check("create returns a code once", /^\w{4}-\w{4}-\w{4}$/.test(single.code) && single.invite.status === "active", JSON.stringify(single));
+  check("hint shows the first and last three characters", single.invite.hint === `${single.code.slice(0, 3)}***${single.code.slice(-3)}`, single.invite.hint);
   r = await call("/admin/invites", { token: adminToken });
   check("list never contains the code", !JSON.stringify(r.data).includes(single.code));
   check("list shows the setup code", r.data.setupCodes.includes(INVITE), JSON.stringify(r.data.setupCodes));
@@ -295,6 +296,7 @@ if (process.env.BASE_URL) {
   await join("g", kept.code);
   r = await call("/admin/invites/rotate", { method: "POST", token: adminToken, body: { id: kept.invite.id } });
   check("invite gets a new code, keeping label, limits and members", r.status === 201 && r.data.code !== kept.code && r.data.invite.label === "Kept" && r.data.invite.maxUses === 5 && r.data.invite.uses === 1 && r.data.invite.members.length === 1, JSON.stringify(r));
+  check("new code gets a new hint", r.data.invite.hint === `${r.data.code.slice(0, 3)}***${r.data.code.slice(-3)}`, r.data.invite.hint);
   const rotated = r.data.code;
   r = await join("h", kept.code);
   check("the invite's old code is rejected -> 403", r.status === 403);

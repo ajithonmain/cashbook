@@ -3,6 +3,7 @@ import { guard, HttpError, json, readJson } from "../../../../server/lib/http";
 import {
   generateInviteCode,
   hashInviteCode,
+  inviteHint,
   INVITE_COLUMNS,
   toInvite,
   type InviteRow,
@@ -14,7 +15,7 @@ export const onRequestPost: PagesFunction<Env> = guard(async ({ request, env }) 
   const id = validateInviteId(await readJson(request));
   const code = generateInviteCode();
   const row = await env.DB.prepare(`UPDATE invites SET code_hash = ?, hint = ? WHERE id = ? RETURNING ${INVITE_COLUMNS}`)
-    .bind(await hashInviteCode(code), code.slice(-4), id)
+    .bind(await hashInviteCode(code), inviteHint(code), id)
     .first<InviteRow>();
   if (!row) throw new HttpError(404, "Invite not found");
 

@@ -3,9 +3,11 @@ import {
   createInvite,
   deleteInvite,
   describeExpiry,
+  describeHint,
   describeUses,
   listInvites,
   lockAdmin,
+  maskCode,
   rotateInvite,
   rotateSetupCode,
   updateInvite,
@@ -94,9 +96,7 @@ function MemberList({ members }: { members: Member[] }) {
   );
 }
 
-function accountCount(n: number): string {
-  return `${n} ${n === 1 ? "account" : "accounts"}`;
-}
+const MAX_ROW_EMAILS = 3;
 
 /** The static setup code and everyone who is not tied to an in-app invite. Read only. */
 function SetupView({ data, onBack, onChanged }: { data: InviteList; onBack: () => void; onChanged: () => Promise<void> }) {
@@ -126,7 +126,7 @@ function SetupView({ data, onBack, onChanged }: { data: InviteList; onBack: () =
       {data.setupCodes.map((code) => (
         <div key={code} className="space-y-2">
           <p className="tabular select-all rounded-xl border border-border/10 bg-surface-2 px-3 py-3 text-center text-base font-bold text-fg [overflow-wrap:anywhere]">
-            {shown ? code : `Ends ${code.slice(-4)}`}
+            {shown ? code : maskCode(code)}
           </p>
           <button type="button" onClick={() => void copy(code, "Code copied")} className={secondaryBtn}>
             Copy code
@@ -180,6 +180,8 @@ interface ListViewProps {
 
 function ListView({ data, onNew, onOpen, onSetup }: ListViewProps) {
   const hasSetup = data.setupCodes.length > 0;
+  const named = data.otherMembers.slice(0, MAX_ROW_EMAILS);
+  const unnamed = data.otherMembers.length - named.length;
   return (
     <div className="space-y-3">
       <button type="button" onClick={onNew} className={primaryBtn}>
@@ -197,10 +199,15 @@ function ListView({ data, onNew, onOpen, onSetup }: ListViewProps) {
           className="press flex w-full items-center gap-3 rounded-xl border border-border/10 bg-surface-2 px-4 py-3 text-left"
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-fg">{hasSetup ? "Setup code" : "Earlier accounts"}</span>
-            <span className="tabular block text-xs text-fg-muted">
-              {hasSetup ? `Ends ${data.setupCodes.map((c) => c.slice(-4)).join(", ")} · ` : ""}
-              {accountCount(data.otherMembers.length)}
+            {named.map((m) => (
+              <span key={m.email} className="block text-sm font-semibold text-fg [overflow-wrap:anywhere]">
+                {m.email}
+              </span>
+            ))}
+            {named.length === 0 && <span className="block text-sm font-semibold text-fg">Setup code</span>}
+            {unnamed > 0 && <span className="tabular block text-xs text-fg-muted">and {unnamed} more</span>}
+            <span className="tabular block text-xs text-fg-muted [overflow-wrap:anywhere]">
+              {hasSetup ? `Code ${data.setupCodes.map(maskCode).join(", ")}` : "No setup code"}
             </span>
           </span>
           {hasSetup && !data.openSignup && <StatusChip status="active" />}
@@ -217,7 +224,7 @@ function ListView({ data, onNew, onOpen, onSetup }: ListViewProps) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-fg">{title(invite)}</span>
                   <span className="tabular block text-xs text-fg-muted">
-                    Ends {invite.hint} · {describeUses(invite)}
+                    {describeHint(invite.hint)} · {describeUses(invite)}
                   </span>
                   <span className="tabular block text-xs text-fg-muted">{describeExpiry(invite.expiresAt)}</span>
                 </span>
@@ -368,7 +375,7 @@ function EditView({ invite, onChanged, onBack, onNewCode }: EditViewProps) {
       <div className="flex items-center gap-2">
         <StatusChip status={invite.status} />
         <p className="tabular text-xs text-fg-muted">
-          Ends {invite.hint} · created {formatDateShort(invite.createdAt)} · {describeUses(invite)} ·{" "}
+          {describeHint(invite.hint)} · created {formatDateShort(invite.createdAt)} · {describeUses(invite)} ·{" "}
           {describeExpiry(invite.expiresAt)}
         </p>
       </div>

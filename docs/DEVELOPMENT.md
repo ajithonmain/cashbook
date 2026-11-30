@@ -36,7 +36,7 @@ Notes:
 | `npm run typecheck` | client type check |
 | `npx tsc -p functions/tsconfig.json` | server type check (`functions/` and `server/`) |
 | `npm test` | vitest unit tests: crypto, validation, invites, queue coalescing, book styling, calendar, CSV import |
-| `npm run test:e2e` | 96 API checks against the running local server on port 8788 |
+| `npm run test:e2e` | 98 API checks against the running local server on port 8788 |
 
 `test:e2e` registers throwaway users. Only run it against the local database or another disposable one. Use
 `BASE_URL` and `INVITE_CODE` environment variables to target a different server. With `BASE_URL` set, the admin

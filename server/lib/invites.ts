@@ -31,6 +31,11 @@ export function generateInviteCode(): string {
   return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`;
 }
 
+/** What the admin list shows to tell codes apart. Six of the twelve random characters stay hidden. */
+export function inviteHint(code: string): string {
+  return `${code.slice(0, 3)}***${code.slice(-3)}`;
+}
+
 export function normalizeInviteCode(input: string): string {
   return input.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
 }

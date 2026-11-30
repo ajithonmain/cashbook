@@ -104,9 +104,10 @@ with the right password across the server, in 15 minutes.
 ### `POST /api/admin/logout`
 Ends the admin token. `200 { "ok": true }`.
 
-An invite is `{ id, hint, label, maxUses, uses, expiresAt, createdAt, status, members }`. `hint` is the last
-four characters of the code, `status` is `active`, `used`, `expired` or `revoked`, `members` is
-`[{ "email", "joinedAt" }]`, and a `null` `maxUses` or `expiresAt` means unlimited or never.
+An invite is `{ id, hint, label, maxUses, uses, expiresAt, createdAt, status, members }`. `hint` is the first and
+last three characters of the code around `***` (older invites hold only the last four characters). `status` is
+`active`, `used`, `expired` or `revoked`, `members` is `[{ "email", "joinedAt" }]`, and a `null` `maxUses` or
+`expiresAt` means unlimited or never.
 
 ### `GET /api/admin/invites`
 `200 { "invites": [...], "openSignup": <boolean>, "setupCodes": [<string>], "otherMembers": [...] }`. Invites are
@@ -147,6 +148,6 @@ curl -s "$BASE/sync/pull?since=0" -H "authorization: Bearer $TOKEN" | jq '.books
 
 ## Tests
 
-`npm run test:e2e` runs 96 checks covering registration policy, authentication, multi-device sync,
+`npm run test:e2e` runs 98 checks covering registration policy, authentication, multi-device sync,
 last-write-wins, the server-clock cursor, validation, cross-user isolation, session revocation, password
 change, rate limiting, account deletion, and invite management. See [DEVELOPMENT.md](DEVELOPMENT.md).

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../server/lib/http";
-import { generateInviteCode, hashInviteCode, inviteStatus, type InviteRow } from "../server/lib/invites";
+import { generateInviteCode, hashInviteCode, inviteHint, inviteStatus, type InviteRow } from "../server/lib/invites";
 import type { Env } from "../server/lib/auth";
 import { activeSetupCodes, matchesSetupCode } from "../server/lib/setupCode";
 import { validateInvitePatch, validateNewInvite } from "../server/lib/validate";
+import { describeHint, maskCode } from "../src/lib/admin";
 
 const row: InviteRow = {
   id: "i1",
@@ -101,5 +102,21 @@ describe("setup code", () => {
     const missing = env(new Error("D1_ERROR: no such table: setup_code"), "Old-Code");
     expect((await activeSetupCodes(missing)).codes).toEqual(["Old-Code"]);
     await expect(activeSetupCodes(env(new Error("D1_ERROR: network"), "Old-Code"))).rejects.toThrow("network");
+  });
+});
+
+describe("masked codes", () => {
+  it("show the first and last three characters", () => {
+    expect(inviteHint("ABCD-EF12-WXYZ")).toBe("ABC***XYZ");
+    expect(maskCode("abcdefgh1234")).toBe("abc***234");
+  });
+
+  it("show nothing of a short code", () => {
+    expect(maskCode("abcd1234")).toBe("***");
+  });
+
+  it("keep older hints readable", () => {
+    expect(describeHint("WXYZ")).toBe("***XYZ");
+    expect(describeHint("ABC***XYZ")).toBe("ABC***XYZ");
   });
 });

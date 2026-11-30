@@ -27,7 +27,8 @@ into their own Cloudflare account, so there is no central service holding anyone
 - Abuse: login is limited to 10 failures per email and 40 per IP per 15 minutes; registration to 10 attempts per
   IP per hour. Unknown email and wrong password are indistinguishable (same message, equalized hashing work).
 - Registration is gated by invite codes, explicitly open, or closed. The static `INVITE_CODE` secret is compared
-  in constant time. Admin-created invites carry 60 random bits, are stored only as SHA-256, can expire, be limited
+  in constant time. Admin-created invites carry 60 random bits and are stored as SHA-256 plus the first and last three
+  characters, kept readable for the admin list (30 bits stay hidden). They can expire, be limited
   to a number of uses, or be revoked, and give one error message whatever the reason for rejection.
 - Admin access is separate from user accounts. `/api/admin/login` is reachable without an account (the owner is
   not required to have one) and needs both a generated 100 bit password, stored as a PBKDF2 hash, and a

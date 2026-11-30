@@ -158,7 +158,8 @@ Server and security
     add an HTTP route that creates or changes the credential. Codes work once, the code limit is server-wide and
     counted only after a correct password, and both limits count the attempt before checking it.
 15. In-app invite codes are returned once, at creation (the static setup code is also shown to admins; read it
-    only through `activeSetupCodes()`, because a replacement in `setup_code` overrides the `INVITE_CODE` secret); only the SHA-256 of the normalized code is stored. An invite
+    only through `activeSetupCodes()`, because a replacement in `setup_code` overrides the `INVITE_CODE` secret); only the SHA-256 of the normalized code and the masked
+    `inviteHint()` are stored. An invite
     is consumed in the same D1 batch that inserts the user, so `max_uses` holds under concurrent sign-ups.
     `USABLE_INVITE_SQL` and `inviteStatus()` in `server/lib/invites.ts` must agree.
 
