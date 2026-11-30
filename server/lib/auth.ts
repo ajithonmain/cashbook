@@ -60,8 +60,3 @@ export async function authenticate(request: Request, db: D1Database): Promise<Au
   }
   return { user: { id: row.user_id, email: row.email }, sessionId: row.session_id };
 }
-
-export async function isAdmin(db: D1Database, userId: string): Promise<boolean> {
-  const row = await db.prepare("SELECT is_admin FROM users WHERE id = ?").bind(userId).first<{ is_admin: number }>();
-  return row?.is_admin === 1;
-}

@@ -215,6 +215,11 @@ export function validateNewInvite(v: unknown): InviteInput {
   };
 }
 
+export function validateInviteId(v: unknown): string {
+  if (!isObject(v)) bad("invite must be an object");
+  return str(v.id, "id", 64);
+}
+
 export function validateInvitePatch(v: unknown): InvitePatch {
   if (!isObject(v)) bad("invite must be an object");
   const patch: InvitePatch = { id: str(v.id, "id", 64) };
@@ -226,6 +231,15 @@ export function validateInvitePatch(v: unknown): InvitePatch {
   if (v.revoked !== undefined) patch.revoked = bool(v.revoked, "revoked");
   if (Object.keys(patch).length === 1) bad("nothing to update");
   return patch;
+}
+
+export function validateAdminLogin(v: unknown): { password: string; code: string } {
+  if (!isObject(v)) bad("login must be an object");
+  const password = str(v.password, "password", 128).trim();
+  // Authenticator apps often show the code as "123 456".
+  const code = str(v.code, "code", 16).replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) bad("code must be 6 digits");
+  return { password, code };
 }
 
 export function validateSyncItems(body: unknown): SyncItem[] {

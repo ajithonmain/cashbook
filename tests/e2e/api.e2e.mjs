@@ -2,10 +2,12 @@
 //   printf "INVITE_CODE=test-invite-123\n" > .dev.vars
 //   npm run build && npm run db:migrate:local && npx wrangler pages dev dist --port 8788
 //   npm run test:e2e      (in another terminal)
-// Also grants one throwaway user admin through `scripts/admin.mjs --local`, so the invite checks need the
-// server to be using this checkout's local database. They are skipped when BASE_URL is overridden.
+// The admin checks replace the admin login in this checkout's local database through `scripts/admin.mjs
+// --local` (and leave admin turned off), so the server must be using that database. They are skipped when
+// BASE_URL is overridden.
 // Registers throwaway users, so run it only against a local or disposable database.
 import { spawnSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 
 const BASE = (process.env.BASE_URL ?? "http://localhost:8788") + "/api";
 let pass = 0;
@@ -170,36 +172,84 @@ check("deleted account's token is dead", r.status === 401);
 r = await call("/sync/pull?since=0", { token: tokenB });
 check("B's data survives A's deletion", r.data.books.length === 1);
 
-// Invites. B becomes admin the only way possible: the owner CLI, which writes to the database directly.
+// Admin routes do not accept user accounts.
 r = await call("/admin/invites", { token: tokenB });
-check("non-admin cannot list invites -> 403", r.status === 403, JSON.stringify(r));
+check("a user session cannot list invites -> 401", r.status === 401, JSON.stringify(r));
 r = await call("/admin/invites", { method: "POST", token: tokenB, body: {} });
-check("non-admin cannot create invites -> 403", r.status === 403);
+check("a user session cannot create invites -> 401", r.status === 401);
 r = await call("/admin/invites");
-check("admin routes need a session -> 401", r.status === 401);
+check("admin routes need an admin sign-in -> 401", r.status === 401);
+
+function totp(secret, step) {
+  const bits = [...secret].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const mac = createHmac("sha1", key).update(counter).digest();
+  const value = mac.readUInt32BE(mac[mac.length - 1] & 0x0f) & 0x7fffffff;
+  return String(value % 1_000_000).padStart(6, "0");
+}
 
 if (process.env.BASE_URL) {
-  console.log("SKIP  admin invite checks (BASE_URL is set, cannot grant admin on that database)");
+  console.log("SKIP  admin invite checks (BASE_URL is set, cannot set up admin on that database)");
 } else {
-  // The checks below register more accounts than the per-IP hourly limit leaves room for.
-  const resetSignupLimit = () =>
-    spawnSync("npx", ["--no-install", "wrangler", "d1", "execute", "DB", "--local", "--command", "DELETE FROM auth_attempts WHERE key LIKE 'register:%'"]);
-  resetSignupLimit();
-  const grant = spawnSync("node", ["scripts/admin.mjs", "make-admin", emailB, "--local"], { encoding: "utf8" });
-  check("make-admin CLI succeeds", grant.status === 0, grant.stderr);
-  r = await call("/auth/me", { token: tokenB });
-  check("me reports admin", r.data.isAdmin === true);
+  const execute = (statement) =>
+    spawnSync("npx", ["--no-install", "wrangler", "d1", "execute", "DB", "--local", "--command", statement]);
+  // These checks make more attempts than the per-IP limits leave room for.
+  const resetLimits = () => execute("DELETE FROM auth_attempts WHERE key LIKE 'register:%' OR key LIKE 'admin%'");
+  const cli = (...args) => spawnSync("node", ["scripts/admin.mjs", ...args, "--local"], { encoding: "utf8" });
+  const setup = (...args) => {
+    const run = cli("setup-admin", ...args);
+    return {
+      ok: run.status === 0,
+      password: run.stdout.match(/^ {2}((?:[A-Z2-7]{5}-){3}[A-Z2-7]{5})$/m)?.[1],
+      secret: run.stdout.match(/Key: ([A-Z2-7 ]+)/)?.[1].replace(/ /g, ""),
+      stderr: run.stderr,
+    };
+  };
+  const step = () => Math.floor(Date.now() / 30000);
+  const login = (password, code) => call("/admin/login", { method: "POST", body: { password, code } });
 
-  const create = async (body) => (await call("/admin/invites", { method: "POST", token: tokenB, body })).data;
+  resetLimits();
+  cli("disable-admin", "--yes");
+  r = await login("anything", "123456");
+  check("login before setup -> 403", r.status === 403, JSON.stringify(r));
+  const admin = setup();
+  check("setup-admin prints a password and key", admin.ok && admin.password && admin.secret?.length === 32, admin.stderr);
+  check("setup-admin will not replace them without --yes", cli("setup-admin").status === 1);
+
+  r = await login("wrong-password", totp(admin.secret, step()));
+  check("wrong admin password -> 401", r.status === 401);
+  const wrongPassword = r.data.error;
+  const near = [-1, 0, 1, 2].map((d) => totp(admin.secret, step() + d));
+  const wrongCode = ["000000", "111111", "222222", "333333", "444444"].find((c) => !near.includes(c));
+  r = await login(admin.password, wrongCode);
+  check("wrong code -> 401 with the same message", r.status === 401 && r.data.error === wrongPassword);
+  r = await login(admin.password, "12");
+  check("malformed code -> 400", r.status === 400);
+
+  const first = totp(admin.secret, step());
+  r = await login(admin.password, first);
+  check("password and code unlock admin", r.status === 200 && r.data.token, JSON.stringify(r));
+  const adminToken = r.data.token;
+  r = await login(admin.password, first);
+  check("a code cannot be used twice -> 401", r.status === 401);
+  r = await call("/sync/pull?since=0", { token: adminToken });
+  check("admin token cannot read ledgers -> 401", r.status === 401);
+
+  resetLimits();
+  const create = async (body) => (await call("/admin/invites", { method: "POST", token: adminToken, body })).data;
   const join = (name, inviteCode) =>
     call("/auth/register", { method: "POST", body: { email: `${name}${now}@example.com`, password: "password123", inviteCode } });
-  const find = async (id) => (await call("/admin/invites", { token: tokenB })).data.invites.find((i) => i.id === id);
-  const update = (body) => call("/admin/invites/update", { method: "POST", token: tokenB, body });
+  const find = async (id) => (await call("/admin/invites", { token: adminToken })).data.invites.find((i) => i.id === id);
+  const update = (body) => call("/admin/invites/update", { method: "POST", token: adminToken, body });
 
   const single = await create({ label: "One person" });
   check("create returns a code once", /^\w{4}-\w{4}-\w{4}$/.test(single.code) && single.invite.status === "active", JSON.stringify(single));
-  r = await call("/admin/invites", { token: tokenB });
+  r = await call("/admin/invites", { token: adminToken });
   check("list never contains the code", !JSON.stringify(r.data).includes(single.code));
+  check("list shows the setup code", r.data.setupCodes.includes(INVITE), JSON.stringify(r.data.setupCodes));
+  check("list shows accounts made without an in-app invite", r.data.otherMembers.some((m) => m.email === emailB));
   r = await join("b", single.code);
   check("duplicate email with a valid invite -> 409", r.status === 409, JSON.stringify(r));
   check("failed sign-up does not consume the invite", (await find(single.invite.id)).uses === 0);
@@ -209,8 +259,8 @@ if (process.env.BASE_URL) {
   let found = await find(single.invite.id);
   check("invite shows used up with its member", found.status === "used" && found.uses === 1 && found.members.length === 1, JSON.stringify(found));
   const memberToken = race.find((x) => x.status === 201).data.token;
-  r = await call("/auth/me", { token: memberToken });
-  check("invited user is not an admin", r.data.isAdmin === false);
+  r = await call("/admin/invites", { token: memberToken });
+  check("invited user cannot open admin", r.status === 401);
 
   const multi = await create({ label: "Team", maxUses: null, expiresInDays: null });
   r = await update({ id: multi.invite.id, revoked: true });
@@ -226,15 +276,94 @@ if (process.env.BASE_URL) {
   r = await update({ id: "missing", revoked: true });
   check("unknown invite -> 404", r.status === 404);
 
-  r = await call(`/admin/invites?id=${multi.invite.id}`, { method: "DELETE", token: tokenB });
+  r = await call(`/admin/invites?id=${multi.invite.id}`, { method: "DELETE", token: adminToken });
   check("delete invite", r.status === 200 && (await find(multi.invite.id)) === undefined);
   r = await call("/auth/login", { method: "POST", body: { email: `e${now}@example.com`, password: "password123" } });
   check("deleting an invite keeps its accounts", r.status === 200);
 
-  spawnSync("node", ["scripts/admin.mjs", "remove-admin", emailB, "--local"]);
-  r = await call("/admin/invites", { token: tokenB });
-  check("removed admin loses access at once -> 403", r.status === 403);
-  resetSignupLimit();
+  r = await join("f", INVITE);
+  check("the static invite code still works next to in-app invites", r.status === 201, JSON.stringify(r));
+  r = await call("/admin/invites", { token: adminToken });
+  const others = r.data.otherMembers.map((m) => m.email);
+  check("setup code sign-up is listed with the earlier accounts", others.includes(`f${now}@example.com`), others.join());
+  check("members of a deleted invite move to the earlier accounts", others.includes(`e${now}@example.com`));
+  check("members of a listed invite are not repeated there", !others.includes(`c${now}@example.com`) || !others.includes(`d${now}@example.com`));
+
+  // Replacing codes: the old one stops working, nothing else changes.
+  resetLimits();
+  const kept = await create({ label: "Kept", maxUses: 5 });
+  await join("g", kept.code);
+  r = await call("/admin/invites/rotate", { method: "POST", token: adminToken, body: { id: kept.invite.id } });
+  check("invite gets a new code, keeping label, limits and members", r.status === 201 && r.data.code !== kept.code && r.data.invite.label === "Kept" && r.data.invite.maxUses === 5 && r.data.invite.uses === 1 && r.data.invite.members.length === 1, JSON.stringify(r));
+  const rotated = r.data.code;
+  r = await join("h", kept.code);
+  check("the invite's old code is rejected -> 403", r.status === 403);
+  r = await join("h", rotated);
+  check("the invite's new code works", r.status === 201, JSON.stringify(r));
+  r = await call("/admin/invites/rotate", { method: "POST", token: adminToken, body: { id: "missing" } });
+  check("new code for an unknown invite -> 404", r.status === 404);
+  r = await call("/admin/setup-code", { method: "POST", token: tokenB });
+  check("a user session cannot replace the setup code -> 401", r.status === 401);
+
+  const ledger = async () => JSON.stringify((await call("/sync/pull?since=0", { token: tokenB })).data.transactions);
+  const before = await ledger();
+  r = await call("/admin/setup-code", { method: "POST", token: adminToken });
+  check("replace the setup code", r.status === 201 && /^\w{4}-\w{4}-\w{4}$/.test(r.data.code), JSON.stringify(r));
+  const setupCode = r.data.code;
+  r = await join("i", INVITE);
+  check("the old setup code is rejected -> 403", r.status === 403);
+  r = await join("i", setupCode.toLowerCase().replaceAll("-", ""));
+  check("the new setup code works however it is typed", r.status === 201, JSON.stringify(r));
+  r = await call("/admin/invites", { token: adminToken });
+  check("admin sees only the new setup code", r.data.setupCodes.length === 1 && r.data.setupCodes[0] === setupCode);
+  r = await call("/health");
+  check("sign-up still reported as invite-only", r.data.signup === "invite");
+  check("existing ledger and session are untouched", before.length > 2 && (await ledger()) === before);
+  r = await call("/auth/login", { method: "POST", body: { email: `f${now}@example.com`, password: "password123" } });
+  check("accounts made with the old setup code still sign in", r.status === 200);
+  // What `npm run setup` does when it sets sign-up policy; also leaves this database ready for the next run.
+  execute("DELETE FROM setup_code");
+  resetLimits();
+  r = await join("j", INVITE);
+  check("clearing the replacement restores the secret code", r.status === 201, JSON.stringify(r));
+
+  r = await call("/admin/logout", { method: "POST", token: adminToken });
+  check("lock admin", r.status === 200);
+  r = await call("/admin/invites", { token: adminToken });
+  check("locked token is dead -> 401", r.status === 401);
+
+  // Wrong passwords never use up the shared code limit, so strangers cannot lock the owner out.
+  for (let i = 0; i < 6; i++) await login("guess-" + i, "123456");
+  r = await login(admin.password, totp(admin.secret, step() + 1));
+  check("owner can still unlock after others guessed passwords", r.status === 200, JSON.stringify(r));
+  const second = r.data.token;
+  resetLimits();
+
+  const statuses = (await Promise.all(Array.from({ length: 8 }, () => login(admin.password, wrongCode)))).map((x) => x.status);
+  check("parallel code guesses stop at the limit", statuses.filter((x) => x === 401).length <= 5 && statuses.includes(429), statuses.join());
+  r = await login(admin.password, totp(admin.secret, step()));
+  check("correct code also blocked while limited -> 429", r.status === 429);
+
+  resetLimits();
+  const guesses = [];
+  for (let i = 0; i < 11; i++) guesses.push((await login("guess-" + i, "123456")).status);
+  check("password guessing is limited per address -> 429", guesses.at(-1) === 429, guesses.join());
+
+  execute("UPDATE admin_sessions SET expires_at = 1");
+  r = await call("/admin/invites", { token: second });
+  check("expired admin session -> 401", r.status === 401);
+
+  resetLimits();
+  const replacement = setup("--yes");
+  r = await login(admin.password, totp(replacement.secret, step()));
+  check("replaced password stops working", replacement.ok && r.status === 401);
+  r = await login(replacement.password, totp(replacement.secret, step()));
+  check("new password and key work", r.status === 200);
+  const third = r.data.token;
+  cli("disable-admin", "--yes");
+  r = await call("/admin/invites", { token: third });
+  check("disable-admin ends open admin sessions -> 401", r.status === 401);
+  resetLimits();
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

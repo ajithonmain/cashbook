@@ -43,6 +43,7 @@ Who can sign up:
 | Invite-only (default) | `npm run setup` | Registering needs the invite code. Share it with family or team. |
 | Open | `npm run setup -- --open-signup` | Anyone with the URL can create an account. |
 | App invites | `npm run setup -- --app-invites` | Registering needs an invite you create in the app. |
+| Unchanged | `npm run setup -- --keep-signup` | Updates the app; current codes and policy stay. |
 | Closed | `npm run setup -- --close-signup` | No new accounts; in-app invites are revoked. Existing users keep working. |
 
 Pick the project name with `--name my-ledger`. Re-running `npm run setup` is safe; it updates in place.
@@ -82,15 +83,22 @@ To run the full stack locally (accounts and sync) see [docs/DEVELOPMENT.md](docs
 
 ## Managing invites
 
-Register your own account, then grant it admin once:
+The admin screen has its own sign-in: a generated password plus a code from an authenticator app (Google
+Authenticator, Authy, 1Password and similar). It needs no email and no account. Set it up once:
 
 ```bash
-npm run admin -- make-admin you@example.com
+npm run admin -- setup-admin
 ```
 
-Reopen the app and go to Settings > Admin > Invites. There you can create codes (how many people, when they
-expire, who they are for), share them, see who joined with each, edit or revoke them, and delete old ones. A
-code is shown only when it is created.
+Save the printed password, add the printed key to your authenticator app, then open `/admin` on your app's address
+(for example `https://my-ledger.pages.dev/admin`). The app itself shows no link to it. There you can create codes
+(how many people, when they expire, who they are for), share them, see who joined with each, edit or revoke them,
+and delete old ones. A new code is shown only when it is created. The page also lists the setup code and the
+accounts that did not join through one of these invites. **New code** replaces a code that has leaked or been
+shared too widely; accounts and their data are kept. Admin stays unlocked for 15 minutes, until you lock
+it, or until the page is closed.
+
+Lost the phone or the password: run `npm run admin -- setup-admin --yes` to replace both.
 
 The static code printed by `npm run setup` keeps working alongside these. Run
 `npm run setup -- --app-invites` to retire it.
@@ -102,7 +110,7 @@ npm run admin -- list-users
 npm run admin -- reset-password someone@example.com    # prints a temporary password
 npm run admin -- revoke-sessions someone@example.com   # sign them out everywhere
 npm run admin -- delete-user someone@example.com --yes
-npm run admin -- remove-admin someone@example.com
+npm run admin -- disable-admin --yes                   # turn the admin screen off
 ```
 
 There is no email service, so there is no "forgot password" email. The owner resets passwords with the command

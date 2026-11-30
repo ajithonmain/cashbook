@@ -74,8 +74,11 @@ See `migrations/0001_init.sql`.
 
 | Table | Purpose |
 | --- | --- |
-| `users` | `id`, unique `email`, `password_hash`, `is_admin`, `invite_id` (the invite used to register) |
+| `users` | `id`, unique `email`, `password_hash`, `invite_id` (the invite used to register) |
 | `invites` | admin-created codes: `SHA-256(code)`, hint, label, `max_uses`, `uses`, `expires_at`, `revoked_at` |
+| `admin_credential` | the single admin password hash, authenticator key and last accepted time step |
+| `admin_sessions` | 15 minute admin unlocks; stores `SHA-256(token)` |
+| `setup_code` | replacement for the `INVITE_CODE` secret, if an admin made one; stored readable |
 | `sessions` | one row per signed-in device; stores `SHA-256(token)`, device name, last seen, expiry (90 days, sliding) |
 | `auth_attempts` | recent failed logins and registrations for rate limiting |
 | `books` | PK `(user_id, id)`; `name`, `created_at`, `updated_at`, `deleted`, `synced_at` |
@@ -112,8 +115,9 @@ personal ledger; per-field merging or hybrid logical clocks would be the upgrade
 - Registration policy: `ALLOW_SIGNUP=true` (open); otherwise invite-only if the `INVITE_CODE` secret is set or
   a usable row exists in `invites`; otherwise closed. The secret is compared in constant time. A database invite
   is looked up by hash and consumed in the same transaction that creates the user.
-- Admins (`users.is_admin`, set only by `scripts/admin.mjs`) manage invites through `/api/admin/*`, guarded by
-  `functions/api/admin/_middleware.ts`.
+- Admin signs in at `/api/admin/login` with the password and authenticator code created by `scripts/admin.mjs`,
+  then manages invites with a short-lived token checked by `functions/api/admin/_middleware.ts`. User accounts
+  play no part.
 - Rate limits (D1-backed): 10 failed logins per email and 40 per IP per 15 minutes; 10 registration attempts
   per IP per hour.
 

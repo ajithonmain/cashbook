@@ -36,20 +36,21 @@ Notes:
 | `npm run typecheck` | client type check |
 | `npx tsc -p functions/tsconfig.json` | server type check (`functions/` and `server/`) |
 | `npm test` | vitest unit tests: crypto, validation, invites, queue coalescing, book styling, calendar, CSV import |
-| `npm run test:e2e` | 61 API checks against the running local server on port 8788 |
+| `npm run test:e2e` | 96 API checks against the running local server on port 8788 |
 
 `test:e2e` registers throwaway users. Only run it against the local database or another disposable one. Use
 `BASE_URL` and `INVITE_CODE` environment variables to target a different server. With `BASE_URL` set, the admin
-invite checks are skipped because they grant admin on the local database.
+checks are skipped because they set up admin on the local database. Otherwise they replace the local admin login
+and leave admin turned off.
 
-To try the admin screen locally, register in the app, then run `npm run admin -- make-admin <email> --local`.
+To try the admin screen locally, run `npm run admin -- setup-admin --local`, then open `/admin` on the local server.
 
 ## Project layout
 
 ```
 src/                client (see docs/ARCHITECTURE.md)
 functions/api/      one file per endpoint; _middleware.ts authenticates /api/*
-server/lib/         shared server code (crypto, validate, auth, invites, ratelimit, http)
+server/lib/         shared server code (crypto, validate, auth, adminAuth, totp, invites, setupCode, ratelimit, http)
 migrations/         numbered D1 migrations
 scripts/            setup.mjs (deploy), admin.mjs (owner tools)
 tests/              unit tests; tests/e2e/ API test
@@ -73,4 +74,4 @@ defaulted columns) so the previous client version keeps working while users upda
 ## Releasing
 
 Update `CHANGELOG.md`, bump the version in `package.json`, tag, and publish a GitHub release. Deployers update
-with `git pull && npm run setup`.
+with `git pull && npm run setup -- --name <project> --keep-signup`.

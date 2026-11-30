@@ -9,9 +9,10 @@ All notable changes are documented here. Format based on Keep a Changelog; versi
   online; entries without a mode are listed separately).
 - New all-entries PDF report: landscape, with duration, totals, a ledger with a running balance and a final
   balance row.
-- Invite management for admins (Settings > Admin > Invites): create limited, expiring codes, share them, see who
-  joined, edit, revoke and delete. Admin is granted with `npm run admin -- make-admin <email>`; setup gains
-  `--app-invites`. Migration `0004_invites.sql`.
+- Invite management at `/admin`, a page the app does not link to: create limited, expiring codes, share them, see who joined, edit, revoke
+  and delete, see the setup code and earlier accounts, and replace any code without touching accounts or data. Admin signs in with a password and an authenticator code, without an account; create them with
+  `npm run admin -- setup-admin`. Setup gains `--app-invites` and `--keep-signup`. Migrations
+  `0004_invites.sql`, `0005_admin_login.sql` and `0006_setup_code.sql` only add tables and one column.
 - Import CSV into a book (Date, Time, Remark, Category, Mode, Cash In, Cash Out columns), with a preview,
   duplicate skipping, new categories and payment modes added to the book, and Undo.
 - Calendar date picker for entry dates and date filters; entry date and time are separate fields.

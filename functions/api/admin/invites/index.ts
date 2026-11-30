@@ -7,6 +7,7 @@ import {
   toInvite,
   type InviteRow,
 } from "../../../../server/lib/invites";
+import { activeSetupCodes } from "../../../../server/lib/setupCode";
 import { validateNewInvite } from "../../../../server/lib/validate";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,13 +15,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const onRequestGet: PagesFunction<Env> = guard(async ({ env }) => {
   const [invites, members] = await env.DB.batch([
     env.DB.prepare(`SELECT ${INVITE_COLUMNS} FROM invites ORDER BY created_at DESC LIMIT 500`),
-    env.DB.prepare("SELECT invite_id, email, created_at FROM users WHERE invite_id IS NOT NULL ORDER BY created_at"),
+    env.DB.prepare("SELECT invite_id, email, created_at FROM users ORDER BY created_at"),
   ]);
 
   const joined = new Map<string, { email: string; joinedAt: number }[]>();
-  for (const m of members.results as { invite_id: string; email: string; created_at: number }[]) {
+  // Accounts older than in-app invites, or created with the setup code, open sign-up or a deleted invite.
+  const otherMembers: { email: string; joinedAt: number }[] = [];
+  for (const m of members.results as { invite_id: string | null; email: string; created_at: number }[]) {
+    const member = { email: m.email, joinedAt: m.created_at };
+    if (m.invite_id === null) {
+      otherMembers.push(member);
+      continue;
+    }
     const list = joined.get(m.invite_id) ?? [];
-    list.push({ email: m.email, joinedAt: m.created_at });
+    list.push(member);
     joined.set(m.invite_id, list);
   }
 
@@ -28,7 +36,9 @@ export const onRequestGet: PagesFunction<Env> = guard(async ({ env }) => {
   return json({
     invites: (invites.results as unknown as InviteRow[]).map((row) => toInvite(row, now, joined.get(row.id))),
     openSignup: env.ALLOW_SIGNUP === "true",
-    secretCodeActive: Boolean(env.INVITE_CODE),
+    // The owner's own static codes, shown so they can be shared again. Admin routes only.
+    setupCodes: (await activeSetupCodes(env)).codes,
+    otherMembers,
   });
 });
 

@@ -6,6 +6,7 @@
 //   npm run setup -- --open-signup        anyone with the URL may create an account
 //   npm run setup -- --close-signup       nobody new may register; also revokes every in-app invite
 //   npm run setup -- --app-invites        no static code: only invites created in the app can register
+//   npm run setup -- --keep-signup        update the app and leave the current codes and policy untouched
 //   INVITE_CODE=<value> npm run setup     keep a specific invite code instead of generating one
 //
 // Requires `npx wrangler login` to have been completed by the account owner.
@@ -29,8 +30,8 @@ if (!/^[a-z0-9][a-z0-9-]{0,56}$/.test(PROJECT)) {
   console.error("--name must be lowercase letters, digits and dashes (for example my-cashbook).");
   process.exit(1);
 }
-if (["open-signup", "close-signup", "app-invites"].filter(flag).length > 1) {
-  console.error("Choose only one of --open-signup, --close-signup or --app-invites.");
+if (["open-signup", "close-signup", "app-invites", "keep-signup"].filter(flag).length > 1) {
+  console.error("Choose only one of --open-signup, --close-signup, --app-invites or --keep-signup.");
   process.exit(1);
 }
 
@@ -98,12 +99,14 @@ const deploy = () =>
   wr(["pages", "deploy", "dist", `--project-name=${PROJECT}`, "--branch=main", "--commit-dirty=true"]);
 
 step("Deploying");
-deploy();
+let final = deploy();
 
-step("Configuring sign-up");
+if (!flag("keep-signup")) step("Configuring sign-up");
 let invite = "";
 let signup;
-if (flag("open-signup")) {
+if (flag("keep-signup")) {
+  signup = "keep";
+} else if (flag("open-signup")) {
   putSecret("ALLOW_SIGNUP", "true");
   deleteSecret("INVITE_CODE");
   signup = "open";
@@ -125,8 +128,12 @@ if (flag("open-signup")) {
 }
 
 // Secrets only apply to new deployments.
-step("Redeploying with settings");
-const final = deploy();
+if (signup !== "keep") {
+  // A setup code replaced from the admin page would otherwise override the policy chosen here.
+  wr(["d1", "execute", DB_NAME, "--remote", "--command", "DELETE FROM setup_code"]);
+  step("Redeploying with settings");
+  final = deploy();
+}
 const url = final.out.match(/https:\/\/[^\s]+\.pages\.dev/)?.[0] ?? `https://${PROJECT}.pages.dev`;
 
 console.log("\n----------------------------------------");
@@ -136,9 +143,10 @@ if (signup === "invite") {
   console.log("Open the app > Settings > Create an account, and enter the invite code.");
   console.log("Share the code only with people you want to allow. Re-run with --close-signup when everyone has joined.");
 } else if (signup === "app") {
-  console.log("Sign-up needs an invite created in the app: Settings > Admin > Invites.");
-  console.log("Grant yourself admin once with: npm run admin -- make-admin <email>");
-  console.log("No account yet? Run `npm run setup` without flags first, then register with the printed code.");
+  console.log(`Sign-up needs an invite created at ${url}/admin`);
+  console.log("If the admin screen is not set up yet, run: npm run admin -- setup-admin");
+} else if (signup === "keep") {
+  console.log("Sign-up settings were not changed. Existing invite codes keep working.");
 } else if (signup === "open") {
   console.log("Sign-up is OPEN: anyone who finds the URL can create an account.");
 } else {

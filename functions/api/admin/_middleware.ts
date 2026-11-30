@@ -1,8 +1,10 @@
-import { isAdmin, type AuthData, type Env } from "../../../server/lib/auth";
-import { guard, HttpError } from "../../../server/lib/http";
+import { requireAdmin } from "../../../server/lib/adminAuth";
+import type { Env } from "../../../server/lib/auth";
+import { guard } from "../../../server/lib/http";
 
-// Runs after functions/api/_middleware.ts, so data.user is already the authenticated caller.
-export const onRequest: PagesFunction<Env, string, AuthData> = guard(async (context) => {
-  if (!(await isAdmin(context.env.DB, context.data.user.id))) throw new HttpError(403, "Admin access required");
+// Admin routes do not use user accounts: everything here except login needs an admin session token.
+export const onRequest: PagesFunction<Env> = guard(async (context) => {
+  const { pathname } = new URL(context.request.url);
+  if (pathname !== "/api/admin/login") await requireAdmin(context.request, context.env.DB);
   return context.next();
 });

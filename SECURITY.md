@@ -29,8 +29,14 @@ into their own Cloudflare account, so there is no central service holding anyone
 - Registration is gated by invite codes, explicitly open, or closed. The static `INVITE_CODE` secret is compared
   in constant time. Admin-created invites carry 60 random bits, are stored only as SHA-256, can expire, be limited
   to a number of uses, or be revoked, and give one error message whatever the reason for rejection.
-- Admin access: `/api/admin/*` requires `users.is_admin`, which no HTTP route can set; only someone with access to
-  the Cloudflare account can grant it (`npm run admin -- make-admin`).
+- Admin access is separate from user accounts. `/api/admin/login` is reachable without an account (the owner is
+  not required to have one) and needs both a generated 100 bit password, stored as a PBKDF2 hash, and a
+  time-based code (RFC 6238). Only the owner CLI, which needs Cloudflare access, creates or replaces them.
+  Success gives a random token that expires after 15 minutes, is stored as SHA-256, and is kept only in memory
+  by the app. Each code is accepted once. Login is limited to 10 attempts per IP per 15 minutes, and code
+  attempts with a correct password to 5 per 15 minutes for the whole server. A wrong password and a wrong code
+  give the same message. An admin token cannot read ledgers, and a user session cannot open admin. The `/admin` page is not linked from
+  the app, but its address is not a secret and gives no protection by itself.
 - Input: strict server-side validation of types, ranges, and lengths; 512 KB body limit; 200 items per sync
   request. SQL uses bound parameters everywhere.
 - Browser: `public/_headers` sets `default-src 'self'` CSP with no external hosts (fonts are bundled), plus
@@ -39,8 +45,12 @@ into their own Cloudflare account, so there is no central service holding anyone
 
 ### What it does not protect (known limits)
 
-- An admin's stolen session can create invites and list the email addresses of invited users. Admins cannot read
-  other users' ledgers through the app.
+- A stolen admin token (15 minutes) or admin password plus authenticator can create invites and list the email
+  addresses of all accounts, and read the static setup code. Admin cannot read ledgers through the app.
+- A setup code replaced from the admin page is stored readable in D1 so it can be shown again, like the secret
+  it replaces.
+- The authenticator key is stored readable in D1, as it must be to check codes. Codes can be phished like any
+  typed code.
 - No end-to-end encryption. The server, meaning your own Cloudflare account, can read ledger contents. Anyone
   with access to that account or its D1 database can too.
 - No email verification and no email password reset (there is no mail service). Resets are done by the owner

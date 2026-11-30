@@ -7,7 +7,8 @@ const PUBLIC_PATHS = new Set(["/api/health", "/api/auth/login", "/api/auth/regis
 
 export const onRequest: PagesFunction<Env, string, AuthData> = guard(async (context) => {
   const { pathname } = new URL(context.request.url);
-  if (!PUBLIC_PATHS.has(pathname)) {
+  // Admin routes have their own credential, enforced by functions/api/admin/_middleware.ts.
+  if (!PUBLIC_PATHS.has(pathname) && !pathname.startsWith("/api/admin/")) {
     const auth = await authenticate(context.request, context.env.DB);
     context.data.user = auth.user;
     context.data.sessionId = auth.sessionId;

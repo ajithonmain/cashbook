@@ -1,21 +1,13 @@
 import { createSession, type Env } from "../../../server/lib/auth";
-import { hashPassword, safeEqualStrings } from "../../../server/lib/crypto";
+import { hashPassword } from "../../../server/lib/crypto";
 import { clientIp, guard, HttpError, json, readJson } from "../../../server/lib/http";
 import { hashInviteCode, hasUsableInvite, isUsableInvite, USABLE_INVITE_SQL } from "../../../server/lib/invites";
 import { isLimited, recordAttempt } from "../../../server/lib/ratelimit";
+import { activeSetupCodes, matchesSetupCode } from "../../../server/lib/setupCode";
 import { validateDeviceName, validateEmail, validatePassword } from "../../../server/lib/validate";
 
 // One message for unknown, expired, revoked and used-up codes, so guessing reveals nothing about a code.
 const INVALID_INVITE = "Invalid invite code";
-
-async function matchesSecretCode(secret: string | undefined, supplied: string): Promise<boolean> {
-  let matched = false;
-  for (const code of (secret ?? "").split(",")) {
-    const active = code.trim();
-    if (active && (await safeEqualStrings(supplied, active))) matched = true;
-  }
-  return matched;
-}
 
 export const onRequestPost: PagesFunction<Env> = guard(async ({ request, env }) => {
   const ipKey = `register:${clientIp(request)}`;
@@ -32,10 +24,11 @@ export const onRequestPost: PagesFunction<Env> = guard(async ({ request, env }) 
   let inviteHash: string | null = null;
   if (env.ALLOW_SIGNUP !== "true") {
     const supplied = typeof body.inviteCode === "string" ? body.inviteCode.trim().slice(0, 128) : "";
-    if (!(await matchesSecretCode(env.INVITE_CODE, supplied))) {
+    const setup = await activeSetupCodes(env);
+    if (!(await matchesSetupCode(setup, supplied))) {
       const hash = await hashInviteCode(supplied);
       if (!(await isUsableInvite(env.DB, hash))) {
-        if (!env.INVITE_CODE && !(await hasUsableInvite(env.DB))) {
+        if (setup.codes.length === 0 && !(await hasUsableInvite(env.DB))) {
           throw new HttpError(403, "Registration is closed on this server");
         }
         await recordAttempt(env.DB, ipKey);

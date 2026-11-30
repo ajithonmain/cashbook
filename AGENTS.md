@@ -27,7 +27,7 @@ npx tsc -p functions/tsconfig.json   # typecheck the server code (functions/ + s
 npm test               # vitest unit tests (tests/*.test.ts)
 npm run build          # tsc -b && vite build -> dist/
 npm run setup          # deploy to the user's own Cloudflare account (see "Deploying")
-npm run admin -- list-users|reset-password|revoke-sessions|delete-user|make-admin|remove-admin   # owner maintenance
+npm run admin -- list-users|reset-password|revoke-sessions|delete-user|setup-admin|disable-admin   # owner maintenance
 npm run test:e2e       # API end-to-end tests against a running local server (see below)
 ```
 
@@ -55,10 +55,14 @@ This is the most common request from someone who just cloned the repo. Follow it
 5. Report the live URL and, if invite-only, the invite code from the script output. Tell the user to:
    open the URL, go to Settings, create their account with the invite code, and add the app to the home screen
    (Share > Add to Home Screen on iOS Safari; the install prompt on Android Chrome). Suggest
-   `npm run setup -- --close-signup` once everyone has joined. If they want to manage invites in the app,
-   after they have registered run `npm run admin -- make-admin <their-email>` (invites then appear under
-   Settings > Admin), and `npm run setup -- --app-invites` to retire the static code.
+   `npm run setup -- --close-signup` once everyone has joined. If they want to manage invites in the app, ask
+   them to run `npm run admin -- setup-admin` in their own terminal (it prints the admin password and
+   authenticator key, which must not pass through chat), then open `<app URL>/admin`. `--app-invites` retires
+   the static code.
 6. Do not write the invite code or any secret to a file in the repo and never commit it.
+
+Updating an existing deployment: add `--keep-signup` so current invite codes and the sign-up policy are left
+as they are. Without a policy flag, setup replaces the static code.
 
 If a step fails: read the wrangler error, fix the cause, re-run `npm run setup`. Common causes are in
 `docs/TROUBLESHOOTING.md`.
@@ -86,8 +90,9 @@ src/                      client (React)
   components/ui/DatePicker.tsx, DateField.tsx   calendar dialog and the field button that opens it
   components/FilterBar.tsx   multi-select category/party/payment-mode filters + date-range filter
   components/account/     AuthForm, AccountPanel (sessions, password, delete account)
-  components/admin/       AdminGroup (Settings row, admins only), InvitesSheet, InviteFields
-  lib/admin.ts            invite API calls and display helpers
+  components/admin/       AdminPage (served at /admin by main.tsx, not linked from the app), AdminLogin,
+                          InviteFields
+  lib/admin.ts            admin unlock state (memory only), invite API calls and display helpers
   lib/db.ts               IndexedDB access, per-user database "scope", sync queue
   lib/sync.ts             push/pull engine, status store, useDataVersion
   lib/queue.ts            pure queue coalescing (unit tested)
@@ -102,8 +107,9 @@ src/                      client (React)
   lib/account.ts          sign in/up/out, guest-data import, account deletion
 functions/api/            Cloudflare Pages Functions routes (one file per endpoint)
   _middleware.ts          authenticates every /api/* request except health/login/register
-functions/api/admin/      invite management; its own _middleware.ts rejects non-admins
-server/lib/               shared server code: crypto, validate, auth, invites, ratelimit, http
+functions/api/admin/      admin login and invite management; its own _middleware.ts requires an admin token
+server/lib/               shared server code: crypto, validate, auth, adminAuth, totp, invites, setupCode,
+                          ratelimit, http
 migrations/               D1 SQL migrations (numbered, forward only)
 scripts/                  setup.mjs (deploy), admin.mjs (owner maintenance)
 tests/                    vitest unit tests; tests/e2e/ API test against a live local server
@@ -133,8 +139,9 @@ Data and sync
 Server and security
 7. Every table row carries `user_id` and the primary key includes it. Every query that touches `books` or
    `transactions` MUST filter by `user_id = ?` taken from `context.data.user.id`, never from the request.
-8. All `/api/*` routes are authenticated by `functions/api/_middleware.ts` except `PUBLIC_PATHS`. Do not add
-   public routes without a security reason documented in `docs/SECURITY.md`.
+8. All `/api/*` routes are authenticated by `functions/api/_middleware.ts` except `PUBLIC_PATHS` and
+   `/api/admin/*`, which has its own credential (invariant 14). Do not add public routes without a security
+   reason documented in `SECURITY.md`.
 9. Never put a Pages Functions middleware at `functions/_middleware.ts` (root). It would invoke a Function for
    every static asset and exhaust the free quota. Keep middleware under `functions/api/`.
 10. Validate all input server-side in `server/lib/validate.ts`. The client is untrusted.
@@ -145,10 +152,13 @@ Server and security
     (login returns the same message for unknown email and wrong password).
 13. Schema changes are new numbered files in `migrations/` (`0002_*.sql`). Never edit an applied migration.
     Make them backward compatible with the previous deployed code where possible.
-14. Every admin route lives under `functions/api/admin/` so its middleware checks `users.is_admin`. Only the
-    owner CLI (`scripts/admin.mjs`, which needs Cloudflare access) writes that column. Never add an HTTP route
-    that grants admin.
-15. Invite codes are returned once, at creation; only the SHA-256 of the normalized code is stored. An invite
+14. Admin is not a user account. It is one credential (generated password plus authenticator code) that only
+    the owner CLI (`scripts/admin.mjs`, which needs Cloudflare access) creates. Every admin route lives under
+    `functions/api/admin/`, whose middleware requires a 15 minute admin token on everything but `login`. Never
+    add an HTTP route that creates or changes the credential. Codes work once, the code limit is server-wide and
+    counted only after a correct password, and both limits count the attempt before checking it.
+15. In-app invite codes are returned once, at creation (the static setup code is also shown to admins; read it
+    only through `activeSetupCodes()`, because a replacement in `setup_code` overrides the `INVITE_CODE` secret); only the SHA-256 of the normalized code is stored. An invite
     is consumed in the same D1 batch that inserts the user, so `max_uses` holds under concurrent sign-ups.
     `USABLE_INVITE_SQL` and `inviteStatus()` in `server/lib/invites.ts` must agree.
 

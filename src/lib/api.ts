@@ -14,13 +14,17 @@ interface Options {
   body?: unknown;
   /** Send the stored bearer token. Disable for login / register / health. */
   auth?: boolean;
+  /** Send this token instead of the account's. A 401 for it does not end the account session. */
+  token?: string;
 }
 
 /** Network failures throw the browser's TypeError; HTTP failures throw ApiError. */
-export async function api<T = unknown>(path: string, { method = "GET", body, auth = true }: Options = {}): Promise<T> {
+export async function api<T = unknown>(path: string, { method = "GET", body, auth = true, token }: Options = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (auth) {
+  if (token !== undefined) {
+    headers.Authorization = `Bearer ${token}`;
+  } else if (auth) {
     const state = getAuth();
     if (!state) throw new ApiError(401, "Not signed in");
     headers.Authorization = `Bearer ${state.token}`;
@@ -41,7 +45,7 @@ export async function api<T = unknown>(path: string, { method = "GET", body, aut
   }
 
   if (!res.ok) {
-    if (res.status === 401 && auth) markExpired();
+    if (res.status === 401 && auth && token === undefined) markExpired();
     const message =
       typeof data === "object" && data !== null && "error" in data
         ? String((data as { error: unknown }).error)

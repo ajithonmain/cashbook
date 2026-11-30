@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../server/lib/http";
 import { generateInviteCode, hashInviteCode, inviteStatus, type InviteRow } from "../server/lib/invites";
+import type { Env } from "../server/lib/auth";
+import { activeSetupCodes, matchesSetupCode } from "../server/lib/setupCode";
 import { validateInvitePatch, validateNewInvite } from "../server/lib/validate";
 
 const row: InviteRow = {
@@ -65,5 +67,39 @@ describe("invite input", () => {
     expect(validateInvitePatch({ id: "i1", revoked: true, uses: 0 })).toEqual({ id: "i1", revoked: true });
     expect(() => validateInvitePatch({ id: "i1" })).toThrow(HttpError);
     expect(() => validateInvitePatch({ revoked: true })).toThrow(HttpError);
+  });
+});
+
+describe("setup code", () => {
+  const env = (row: { code: string } | null | Error, secret?: string) =>
+    ({
+      INVITE_CODE: secret,
+      DB: {
+        prepare: () => ({
+          first: async () => {
+            if (row instanceof Error) throw row;
+            return row;
+          },
+        }),
+      },
+    }) as unknown as Env;
+
+  it("comes from the secret, matched exactly, until it is replaced", async () => {
+    const setup = await activeSetupCodes(env(null, "Old-Code, second"));
+    expect(setup).toEqual({ codes: ["Old-Code", "second"], replaced: false });
+    expect(await matchesSetupCode(setup, "Old-Code")).toBe(true);
+    expect(await matchesSetupCode(setup, "old-code")).toBe(false);
+  });
+
+  it("ignores the secret once replaced", async () => {
+    const setup = await activeSetupCodes(env({ code: "AB10-CD11-EF00" }, "Old-Code"));
+    expect(await matchesSetupCode(setup, "Old-Code")).toBe(false);
+    expect(await matchesSetupCode(setup, "ab10cd11ef00")).toBe(true);
+  });
+
+  it("falls back to the secret only when the table is missing", async () => {
+    const missing = env(new Error("D1_ERROR: no such table: setup_code"), "Old-Code");
+    expect((await activeSetupCodes(missing)).codes).toEqual(["Old-Code"]);
+    await expect(activeSetupCodes(env(new Error("D1_ERROR: network"), "Old-Code"))).rejects.toThrow("network");
   });
 });

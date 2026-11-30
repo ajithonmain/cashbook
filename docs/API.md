@@ -7,7 +7,7 @@ Errors are `{ "error": "message" }` with an appropriate status. Responses are `C
 Request bodies are limited to 512 KB.
 
 Common statuses: `400` invalid input, `401` not signed in / session expired / bad credentials, `403` signup
-closed or bad invite code (or not an admin), `404` unknown invite, `409` email already registered, `413` body too large, `429` rate limited, `500`
+closed or bad invite code, `404` unknown invite, `409` email already registered, `413` body too large, `429` rate limited, `500`
 unexpected error.
 
 ## Public
@@ -31,7 +31,7 @@ After 10 failures per email (or 40 per IP) in 15 minutes: `429`.
 ## Authenticated
 
 ### `GET /api/auth/me`
-`200 { "user": { "id", "email" }, "sessionId", "isAdmin" }`.
+`200 { "user": { "id", "email" }, "sessionId" }`.
 
 ### `POST /api/auth/logout`
 Deletes the current session. `200 { "ok": true }`.
@@ -91,14 +91,29 @@ the boundary may be returned twice; apply them idempotently.
 
 ## Admin
 
-Require a session whose account has `is_admin` set (`npm run admin -- make-admin <email>`); others get `403`.
+Admin does not use user accounts. Apart from `login`, these routes need
+`Authorization: Bearer <admin token>`; a user session token gets `401`, and an admin token is not accepted
+anywhere else.
+
+### `POST /api/admin/login`
+Body: `{ "password", "code" }`: the password printed by `npm run admin -- setup-admin` and the current 6 digit
+authenticator code. `200 { "token" }`, valid for 15 minutes. `401 "Wrong password or code"`; `401` also when a
+code has already been used; `403` when admin is not set up. `429` after 10 attempts per IP, or 5 code attempts
+with the right password across the server, in 15 minutes.
+
+### `POST /api/admin/logout`
+Ends the admin token. `200 { "ok": true }`.
 
 An invite is `{ id, hint, label, maxUses, uses, expiresAt, createdAt, status, members }`. `hint` is the last
 four characters of the code, `status` is `active`, `used`, `expired` or `revoked`, `members` is
 `[{ "email", "joinedAt" }]`, and a `null` `maxUses` or `expiresAt` means unlimited or never.
 
 ### `GET /api/admin/invites`
-`200 { "invites": [...], "openSignup": <boolean>, "secretCodeActive": <boolean> }`, newest first, up to 500.
+`200 { "invites": [...], "openSignup": <boolean>, "setupCodes": [<string>], "otherMembers": [...] }`. Invites are
+newest first, up to 500. `setupCodes` are the setup codes accepted now: the
+`INVITE_CODE` values, or the replacement made from the admin page. `otherMembers` is
+`[{ "email", "joinedAt" }]` for every account not linked to an existing invite: older accounts and those made with
+a setup code, open sign-up, or a since-deleted invite.
 
 ### `POST /api/admin/invites`
 Body: `{ "label"?, "maxUses"?, "expiresInDays"? }`. `label` up to 60 chars; `maxUses` 1 to 1000 or `null`
@@ -108,6 +123,15 @@ Body: `{ "label"?, "maxUses"?, "expiresInDays"? }`. `label` up to 60 chars; `max
 ### `POST /api/admin/invites/update`
 Body: `{ "id", "label"?, "maxUses"?, "expiresInDays"?, "revoked"? }`, with at least one field to change.
 Omitted fields are unchanged; `expiresInDays` counts from now. `200 { "invite" }`.
+
+### `POST /api/admin/invites/rotate`
+Body: `{ "id" }`. Gives the invite a new code; the old one stops working. Label, limits, use count and members are
+kept. `201 { "code", "invite" }`, `404` for an unknown invite.
+
+### `POST /api/admin/setup-code`
+No body. Replaces the static setup code with a generated one, which from then on is accepted instead of the
+`INVITE_CODE` secret (case, spaces and dashes ignored). Accounts are untouched. `201 { "code" }`; `400` when there
+is no setup code to replace. `npm run setup` with a sign-up policy discards the replacement.
 
 ### `DELETE /api/admin/invites?id=<inviteId>`
 Permanently removes the invite. Accounts that registered with it are kept. `200 { "ok": true }`.
@@ -123,6 +147,6 @@ curl -s "$BASE/sync/pull?since=0" -H "authorization: Bearer $TOKEN" | jq '.books
 
 ## Tests
 
-`npm run test:e2e` runs 61 checks covering registration policy, authentication, multi-device sync,
+`npm run test:e2e` runs 96 checks covering registration policy, authentication, multi-device sync,
 last-write-wins, the server-clock cursor, validation, cross-user isolation, session revocation, password
 change, rate limiting, account deletion, and invite management. See [DEVELOPMENT.md](DEVELOPMENT.md).

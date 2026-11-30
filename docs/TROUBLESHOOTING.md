@@ -15,16 +15,22 @@ Check `wrangler.toml` has your real `database_id` (not the placeholder), that mi
 (`npx wrangler d1 execute <db> --remote --command "SELECT name FROM sqlite_master"`), and that the deployment
 includes the `functions/` folder (deploy from the repo root).
 
-**Sign-up says "Registration is closed"**: there is no usable invite, static code, or open sign-up. An admin
-can create an invite (Settings > Admin > Invites), or run `npm run setup` (static code) or
+**Sign-up says "Registration is closed"**: there is no usable invite, static code, or open sign-up. The owner
+can create an invite at `<app URL>/admin`, or run `npm run setup` (static code) or
 `npm run setup -- --open-signup`.
 
-**Sign-up says "Invalid invite code"**: an in-app invite may be expired, revoked or used up; check it under
-Settings > Admin > Invites. For the code printed by setup, type it exactly; re-running setup without
-`INVITE_CODE` set generates a new code and invalidates the old one.
+**Sign-up says "Invalid invite code"**: the code may have been replaced with **New code**, or an in-app invite
+may be expired, revoked or used up; check it under
+`<app URL>/admin`. For the code printed by setup, type it exactly; re-running setup without
+`INVITE_CODE` set generates a new code and invalidates the old one (use `--keep-signup` when updating).
 
-**Settings has no Admin section**: run `npm run admin -- make-admin <email>` for your account, then reopen the
-app. It only shows while signed in and online.
+**`/admin` shows the ledger instead of the admin sign-in**: the previous app version is still cached. Close all
+tabs of the app and open it again, or reload twice.
+
+**Admin says "Admin is not set up on this server"**: run `npm run admin -- setup-admin`.
+
+**Admin says "Wrong password or code"**: check the phone's clock is set automatically, and wait for a fresh code.
+If the password or phone is lost, run `npm run admin -- setup-admin --yes`.
 
 **Changes do not appear after a redeploy**: the service worker serves the previous build once. Close and reopen
 the app, or reload twice.

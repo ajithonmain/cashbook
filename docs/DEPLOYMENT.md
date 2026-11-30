@@ -46,7 +46,15 @@ npm install
 npm run setup -- --name <your-project>
 ```
 
-If you manage invites in the app, add `--app-invites` so the update does not create a new static code.
+To keep current invite codes and the sign-up policy exactly as they are, add `--keep-signup`. Without a policy
+flag, setup creates a new static code and the old one stops working.
+
+Your data is not touched by an update: migrations add to the database. To keep a copy first, export it to a file
+outside the repository (it contains everyone's ledgers):
+
+```bash
+npx wrangler d1 export <your-database> --remote --output ~/cashbook-backup.sql
+```
 
 New migrations are applied automatically and in order. Migrations only move forward and are written to be
 compatible with the previous app version, so a user who still has the old app open keeps working until the
@@ -59,14 +67,15 @@ npm run admin -- list-users
 npm run admin -- reset-password someone@example.com
 npm run admin -- revoke-sessions someone@example.com
 npm run admin -- delete-user someone@example.com --yes
-npm run admin -- make-admin someone@example.com      # may manage invites in the app
-npm run admin -- remove-admin someone@example.com
+npm run admin -- setup-admin                         # admin password and authenticator key
+npm run admin -- setup-admin --yes                   # replace them
+npm run admin -- disable-admin --yes
 ```
 
 There is no email service, so password resets are done by the owner with `reset-password`, which prints a
 temporary password and signs the user out everywhere.
 
-Change who can register: admins create and revoke invites in the app (Settings > Admin > Invites). From the
+Change who can register: create and revoke invites at `<app URL>/admin`. From the
 command line, `npm run setup -- --close-signup` stops all registration, and re-running default setup with a new
 `INVITE_CODE` rotates the static code. Existing accounts are unaffected.
 
