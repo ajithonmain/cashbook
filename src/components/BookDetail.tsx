@@ -14,6 +14,7 @@ import { parseEntriesCsv, withImportedOptions, withoutExisting } from "../lib/cs
 import { settingsOf } from "../lib/bookSettings";
 import ImportSheet, { type ImportPreview } from "./ImportSheet";
 import BookAvatar from "./BookAvatar";
+import ConfirmDialog from "./ui/ConfirmDialog";
 import Menu, { MenuItem } from "./ui/Menu";
 import SummaryCard from "./ui/SummaryCard";
 import FilterBar, { dateRangeFor, defaultFilters, type Filters } from "./FilterBar";
@@ -24,6 +25,7 @@ import GenerateReportScreen from "./GenerateReportScreen";
 import { showToast } from "../lib/toast";
 import { useDataVersion } from "../lib/sync";
 import { totalsOf } from "../lib/totals";
+import { formatAmount } from "../lib/format";
 
 interface BookDetailProps {
   book: Book;
@@ -41,6 +43,7 @@ export default function BookDetail({ book: initialBook, onBack }: BookDetailProp
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [formType, setFormType] = useState<EntryType | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
+  const [toDelete, setToDelete] = useState<Transaction | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [screen, setScreen] = useState<"detail" | "settings" | "report">("detail");
 
@@ -151,6 +154,11 @@ export default function BookDetail({ book: initialBook, onBack }: BookDetailProp
         variant: "success",
         actionLabel: "Undo",
         durationMs: 8000,
+        confirm: {
+          title: `Remove ${ids.length} imported ${ids.length === 1 ? "entry" : "entries"}?`,
+          description: "This undoes the import.",
+          confirmLabel: "Remove",
+        },
         onAction: () => {
           void deleteTransactions(ids).then(refresh);
         },
@@ -251,7 +259,7 @@ export default function BookDetail({ book: initialBook, onBack }: BookDetailProp
           setEditing(t);
           setFormType(t.type);
         }}
-        onDelete={(t) => void handleDelete(t)}
+        onDelete={setToDelete}
       />
       ) : (
         <div className="mt-4 space-y-px">
@@ -372,7 +380,22 @@ export default function BookDetail({ book: initialBook, onBack }: BookDetailProp
             setEditing(null);
           }}
           onSubmit={handleSubmit}
-          onDelete={editing ? () => void handleDelete(editing) : undefined}
+          onDelete={editing ? () => setToDelete(editing) : undefined}
+        />
+      )}
+
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this entry?"
+          description={`${toDelete.type === "in" ? "Cash In" : "Cash Out"} of ${formatAmount(toDelete.amount)}${
+            toDelete.remarks ? `: ${toDelete.remarks}` : ""
+          }`}
+          confirmLabel="Delete"
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            setToDelete(null);
+            void handleDelete(toDelete);
+          }}
         />
       )}
     </div>

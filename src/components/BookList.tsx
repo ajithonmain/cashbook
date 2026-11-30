@@ -12,10 +12,12 @@ import SyncBadge from "./ui/SyncBadge";
 import { setCachedEntries } from "../lib/cache";
 import { showToast } from "../lib/toast";
 import { useDataVersion } from "../lib/sync";
+import { modeBalancesOf, totalsOf } from "../lib/totals";
 
 interface BookWithTotals extends Book {
   totalIn: number;
   totalOut: number;
+  entries: Transaction[];
 }
 
 interface BookListProps {
@@ -74,11 +76,8 @@ export default function BookList({ onOpenBook }: BookListProps) {
         list.map(async (b) => {
           const txns: Transaction[] = await listTransactions(b.id);
           setCachedEntries(b.id, txns);
-          return {
-            ...b,
-            totalIn: txns.filter((t) => t.type === "in").reduce((s, t) => s + t.amount, 0),
-            totalOut: txns.filter((t) => t.type === "out").reduce((s, t) => s + t.amount, 0),
-          };
+          const { totalIn, totalOut } = totalsOf(txns);
+          return { ...b, totalIn, totalOut, entries: txns };
         })
       )
     );
@@ -108,8 +107,8 @@ export default function BookList({ onOpenBook }: BookListProps) {
     showToast(`"${book.name}" deleted`);
   }
 
-  const totalIn = books?.reduce((s, b) => s + b.totalIn, 0) ?? 0;
-  const totalOut = books?.reduce((s, b) => s + b.totalOut, 0) ?? 0;
+  const allEntries = books?.flatMap((b) => b.entries) ?? [];
+  const { totalIn, totalOut, net } = totalsOf(allEntries);
 
   const visible = (books ?? [])
     .filter((b) => b.name.toLowerCase().includes(search.toLowerCase()))
@@ -117,7 +116,14 @@ export default function BookList({ onOpenBook }: BookListProps) {
 
   return (
     <div className="min-h-dvh bg-bg px-4 pb-32 pt-[calc(env(safe-area-inset-top)+1rem)]">
-      <SummaryCard label="Total balance" net={totalIn - totalOut} totalIn={totalIn} totalOut={totalOut} badge={<SyncBadge />} />
+      <SummaryCard
+        label="Total balance"
+        net={net}
+        totalIn={totalIn}
+        totalOut={totalOut}
+        modes={modeBalancesOf(allEntries)}
+        badge={<SyncBadge />}
+      />
 
       <div className="mb-1.5 mt-4 flex items-center justify-between gap-2 px-1">
         <h2 className="text-xs font-bold uppercase tracking-wider text-fg-muted">Books</h2>

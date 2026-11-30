@@ -5,7 +5,7 @@ export interface Env {
   DB: D1Database;
   /** "true" lets anyone create an account. Otherwise INVITE_CODE is required. */
   ALLOW_SIGNUP?: string;
-  /** Shared secret(s) an invitee must supply to register when signup is not open. Comma-separated for multiple active codes. */
+  /** Static invite code(s), comma-separated. Works alongside the admin-managed codes in the `invites` table. */
   INVITE_CODE?: string;
 }
 

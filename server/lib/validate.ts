@@ -177,6 +177,71 @@ export function validateTransaction(v: unknown): TransactionRecord {
   };
 }
 
+export const MAX_INVITE_USES = 1000;
+export const MAX_INVITE_DAYS = 365;
+const MAX_INVITE_LABEL = 60;
+
+export interface InviteInput {
+  label: string;
+  /** null means unlimited. */
+  maxUses: number | null;
+  /** Counted from the server clock; null means the invite never expires. */
+  expiresInDays: number | null;
+}
+
+/** Omitted fields are left unchanged. */
+export interface InvitePatch extends Partial<InviteInput> {
+  id: string;
+  revoked?: boolean;
+}
+
+function inviteLabel(v: unknown): string {
+  return str(v, "label", MAX_INVITE_LABEL, { allowEmpty: true }).trim();
+}
+
+function optionalCount(v: unknown, field: string, max: number): number | null {
+  if (v === null) return null;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > max) bad(`${field} must be from 1 to ${max}, or null`);
+  return v;
+}
+
+/** Defaults are the cautious choice: one person, one week. */
+export function validateNewInvite(v: unknown): InviteInput {
+  if (!isObject(v)) bad("invite must be an object");
+  return {
+    label: v.label === undefined ? "" : inviteLabel(v.label),
+    maxUses: v.maxUses === undefined ? 1 : optionalCount(v.maxUses, "maxUses", MAX_INVITE_USES),
+    expiresInDays: v.expiresInDays === undefined ? 7 : optionalCount(v.expiresInDays, "expiresInDays", MAX_INVITE_DAYS),
+  };
+}
+
+export function validateInviteId(v: unknown): string {
+  if (!isObject(v)) bad("invite must be an object");
+  return str(v.id, "id", 64);
+}
+
+export function validateInvitePatch(v: unknown): InvitePatch {
+  if (!isObject(v)) bad("invite must be an object");
+  const patch: InvitePatch = { id: str(v.id, "id", 64) };
+  if (v.label !== undefined) patch.label = inviteLabel(v.label);
+  if (v.maxUses !== undefined) patch.maxUses = optionalCount(v.maxUses, "maxUses", MAX_INVITE_USES);
+  if (v.expiresInDays !== undefined) {
+    patch.expiresInDays = optionalCount(v.expiresInDays, "expiresInDays", MAX_INVITE_DAYS);
+  }
+  if (v.revoked !== undefined) patch.revoked = bool(v.revoked, "revoked");
+  if (Object.keys(patch).length === 1) bad("nothing to update");
+  return patch;
+}
+
+export function validateAdminLogin(v: unknown): { password: string; code: string } {
+  if (!isObject(v)) bad("login must be an object");
+  const password = str(v.password, "password", 128).trim();
+  // Authenticator apps often show the code as "123 456".
+  const code = str(v.code, "code", 16).replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) bad("code must be 6 digits");
+  return { password, code };
+}
+
 export function validateSyncItems(body: unknown): SyncItem[] {
   if (!isObject(body) || !Array.isArray(body.items)) bad("items must be an array");
   if (body.items.length > MAX_SYNC_ITEMS) bad(`at most ${MAX_SYNC_ITEMS} items per request`);

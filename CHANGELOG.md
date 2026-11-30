@@ -5,6 +5,14 @@ All notable changes are documented here. Format based on Keep a Changelog; versi
 ## [Unreleased]
 
 ### Added
+- The Books screen splits the total balance into cash and online (every payment mode other than Cash counts as
+  online; entries without a mode are listed separately).
+- New all-entries PDF report: landscape, with duration, totals, a ledger with a running balance and a final
+  balance row.
+- Invite management at `/admin`, a page the app does not link to: create limited, expiring codes, share them, see who joined, edit, revoke
+  and delete, see the setup code and earlier accounts, and replace any code without touching accounts or data. Admin signs in with a password and an authenticator code, without an account; create them with
+  `npm run admin -- setup-admin`. Setup gains `--app-invites` and `--keep-signup`. Migrations
+  `0004_invites.sql`, `0005_admin_login.sql` and `0006_setup_code.sql` only add tables and one column.
 - Import CSV into a book (Date, Time, Remark, Category, Mode, Cash In, Cash Out columns), with a preview,
   duplicate skipping, new categories and payment modes added to the book, and Undo.
 - Calendar date picker for entry dates and date filters; entry date and time are separate fields.
@@ -24,8 +32,13 @@ All notable changes are documented here. Format based on Keep a Changelog; versi
 - Settings: Install app (native prompt, or Add to Home Screen steps on iOS), Version with Check for updates, in-app update banner and Update now, Device storage with Protect my data.
 - Android and browser Back return from a book to the list.
 
+### Fixed
+- CSV import accepts two-digit years such as `01-Jun-26`, as saved by spreadsheet apps. Such files imported nothing.
+
 ### Changed
 
+- Every delete or remove action asks for confirmation first: entries, undoing a CSV import, signed-in devices,
+  revoking an invite, and signing out.
 - A book's summary card and running balances now follow the active filters.
 - Fixed the Cash In and Cash Out bar drifting to the middle of the screen while scrolling.
 - Fixed sync rejecting entries that have no category.

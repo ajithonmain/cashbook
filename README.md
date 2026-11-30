@@ -6,10 +6,11 @@ their books sync across all their devices. You host it yourself on Cloudflare, s
 account. No central server, no tracking, no third-party scripts.
 
 - Multiple books (Personal, Shop, Trip, ...) with live Net Balance, Total In and Total Out
+- Home screen splits the total balance into cash and online
 - Cash In / Cash Out sheet: amount, category, party, payment mode, remarks, date and time
 - Search by category or party; filter by type, category, party, payment mode (in a filter sheet)
-- Swipe an entry to delete, with undo
-- Export the current book as PDF or CSV
+- Swipe an entry to delete; every delete asks first, and entries can be restored with Undo
+- Export the current book as a PDF ledger with running balance, or as CSV
 - **Separate accounts**: each user sees only their own books
 - **Multi-device sync**: sign in on your phone, tablet and laptop; changes appear everywhere
 - **Offline first**: everything is saved on the device first, then syncs in the background when online
@@ -41,7 +42,9 @@ Who can sign up:
 | --- | --- | --- |
 | Invite-only (default) | `npm run setup` | Registering needs the invite code. Share it with family or team. |
 | Open | `npm run setup -- --open-signup` | Anyone with the URL can create an account. |
-| Closed | `npm run setup -- --close-signup` | No new accounts. Existing users keep working. |
+| App invites | `npm run setup -- --app-invites` | Registering needs an invite you create in the app. |
+| Unchanged | `npm run setup -- --keep-signup` | Updates the app; current codes and policy stay. |
+| Closed | `npm run setup -- --close-signup` | No new accounts; in-app invites are revoked. Existing users keep working. |
 
 Pick the project name with `--name my-ledger`. Re-running `npm run setup` is safe; it updates in place.
 
@@ -78,6 +81,28 @@ To run the full stack locally (accounts and sync) see [docs/DEVELOPMENT.md](docs
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |
 
+## Managing invites
+
+The admin screen has its own sign-in: a generated password plus a code from an authenticator app (Google
+Authenticator, Authy, 1Password and similar). It needs no email and no account. Set it up once:
+
+```bash
+npm run admin -- setup-admin
+```
+
+Save the printed password, add the printed key to your authenticator app, then open `/admin` on your app's address
+(for example `https://my-ledger.pages.dev/admin`). The app itself shows no link to it. There you can create codes
+(how many people, when they expire, who they are for), share them, see who joined with each, edit or revoke them,
+and delete old ones. A new code is shown only when it is created. The page also lists the setup code and the
+accounts that did not join through one of these invites. **New code** replaces a code that has leaked or been
+shared too widely; accounts and their data are kept. Admin stays unlocked for 15 minutes, until you lock
+it, or until the page is closed.
+
+Lost the phone or the password: run `npm run admin -- setup-admin --yes` to replace both.
+
+The static code printed by `npm run setup` keeps working alongside these. Run
+`npm run setup -- --app-invites` to retire it.
+
 ## Owner tools
 
 ```bash
@@ -85,6 +110,7 @@ npm run admin -- list-users
 npm run admin -- reset-password someone@example.com    # prints a temporary password
 npm run admin -- revoke-sessions someone@example.com   # sign them out everywhere
 npm run admin -- delete-user someone@example.com --yes
+npm run admin -- disable-admin --yes                   # turn the admin screen off
 ```
 
 There is no email service, so there is no "forgot password" email. The owner resets passwords with the command

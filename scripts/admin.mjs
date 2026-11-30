@@ -6,6 +6,9 @@
 //   npm run admin -- reset-password <email>        prints a new temporary password
 //   npm run admin -- revoke-sessions <email>       signs the user out everywhere
 //   npm run admin -- delete-user <email>           removes the user and all their data
+//   npm run admin -- setup-admin                   creates the admin password and authenticator key
+//   npm run admin -- setup-admin --yes             replaces them (lost phone or password)
+//   npm run admin -- disable-admin --yes           turns the admin screen off
 //   add --local to act on the local development database instead
 
 import { pbkdf2Sync, randomBytes } from "node:crypto";
@@ -29,6 +32,10 @@ function sql(statement, json = false) {
     { encoding: "utf8" }
   );
   if (res.status !== 0) {
+    if (/no such table: admin_/.test(`${res.stdout}${res.stderr}`)) {
+      console.error(`The database is not up to date. Run: npx wrangler d1 migrations apply ${dbName} ${local ? "--local" : "--remote"}`);
+      process.exit(1);
+    }
     console.error(res.stdout, res.stderr);
     process.exit(1);
   }
@@ -43,6 +50,24 @@ function hashPassword(password) {
   const salt = randomBytes(16);
   const hash = pbkdf2Sync(password, salt, 100_000, 32, "sha256");
   return `pbkdf2-sha256$100000$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function base32(bytes) {
+  const bits = Array.from(bytes, (b) => b.toString(2).padStart(8, "0")).join("");
+  return bits.match(/.{1,5}/g).map((chunk) => BASE32[parseInt(chunk.padEnd(5, "0"), 2)]).join("");
+}
+
+// 20 characters of 5 random bits each. 256 divides evenly by 32, so no character is favored.
+function adminPassword() {
+  const chars = Array.from(randomBytes(20), (b) => BASE32[b % 32]).join("");
+  return chars.match(/.{5}/g).join("-");
+}
+
+function adminConfigured() {
+  const out = JSON.parse(sql("SELECT COUNT(*) AS n FROM admin_credential", true));
+  return out[0]?.results?.[0]?.n > 0;
 }
 
 function requireEmail() {
@@ -89,6 +114,38 @@ switch (command) {
     console.log(`Signed ${email} out of every device.`);
     break;
   }
+  case "setup-admin": {
+    if (adminConfigured() && !args.includes("--yes")) {
+      console.error("Admin is already set up. Replacing it stops the old password and authenticator key from working.");
+      console.error("Re-run with --yes to confirm.");
+      process.exit(1);
+    }
+    const password = adminPassword();
+    const secret = base32(randomBytes(20));
+    sql(
+      `INSERT INTO admin_credential (id, password_hash, totp_secret, last_totp_step, created_at) VALUES (1, ${quote(hashPassword(password))}, ${quote(secret)}, 0, ${Date.now()}) ON CONFLICT (id) DO UPDATE SET password_hash = excluded.password_hash, totp_secret = excluded.totp_secret, last_totp_step = 0, created_at = excluded.created_at`
+    );
+    sql("DELETE FROM admin_sessions");
+    console.log("\nAdmin password (shown only now, save it in a password manager):");
+    console.log(`  ${password}`);
+    console.log("\nAuthenticator app: add an account, choose \"Enter a setup key\", time based.");
+    console.log("  Account name: CashBook admin");
+    console.log(`  Key: ${secret.match(/.{4}/g).join(" ")}`);
+    console.log("\nOn a device that has the authenticator app, this link adds it instead:");
+    console.log(`  otpauth://totp/CashBook:admin?secret=${secret}&issuer=CashBook`);
+    console.log("\nThen open <your app address>/admin. Do not share or commit any of the above.");
+    break;
+  }
+  case "disable-admin": {
+    if (!args.includes("--yes")) {
+      console.error("This removes the admin password and authenticator key. Re-run with --yes to confirm.");
+      process.exit(1);
+    }
+    sql("DELETE FROM admin_credential");
+    sql("DELETE FROM admin_sessions");
+    console.log("Admin is turned off. Existing invites and accounts are unchanged.");
+    break;
+  }
   case "delete-user": {
     const email = requireEmail();
     if (!args.includes("--yes")) {
@@ -102,6 +159,6 @@ switch (command) {
     break;
   }
   default:
-    console.error("Commands: list-users | reset-password <email> | revoke-sessions <email> | delete-user <email> --yes   (add --local for the dev database)");
+    console.error("Commands: list-users | reset-password <email> | revoke-sessions <email> | delete-user <email> --yes | setup-admin [--yes] | disable-admin --yes   (add --local for the dev database)");
     process.exit(1);
 }
